@@ -162,6 +162,8 @@ for sn, quota, expected in cases:
     fails += not ok
     print(f"{'OK ' if ok else 'XX '} {sn:18} q={str(quota):28} -> {got}  (want {expected})")
 
+_NOT_BATTERY_LEVEL = ("limit", "threshold", "reserve", "generator", "minimum", "max soc")
+
 print("\n--- entity_descriptions sanity (counts per device) ---")
 total = 0
 for cls in DEVICE_REGISTRY:
@@ -173,6 +175,20 @@ for cls in DEVICE_REGISTRY:
         keys = [d.key for d in descs]
         assert len(keys) == len(set(keys)), f"{cls.__name__} dup keys on {p}"
         counts[p.split('.')[-1]] = len(descs)
+        for d in descs:
+            # A BATTERY sensor means "battery level": a configured limit tagged
+            # as one shows up in low-battery alerts and device headers.
+            if p.endswith("SENSOR") and str(d.device_class).endswith("BATTERY"):
+                label = str(d.name).lower()
+                assert not any(w in label for w in _NOT_BATTERY_LEVEL), (
+                    f"{cls.__name__}.{d.key}: '{d.name}' is a setting, not a "
+                    "battery level; drop device_class=BATTERY and use an icon")
+            # A slider cannot pick exact values across many steps.
+            if p.endswith("NUMBER") and str(d.mode).endswith("SLIDER"):
+                span = (d.native_max_value - d.native_min_value) / (d.native_step or 1)
+                assert span <= 1024, (
+                    f"{cls.__name__}.{d.key}: slider with {span:.0f} steps; "
+                    "use NumberMode.BOX")
     n = sum(counts.values()); total += n
     print(f"{cls.__name__:28} {counts}  total={n}")
 

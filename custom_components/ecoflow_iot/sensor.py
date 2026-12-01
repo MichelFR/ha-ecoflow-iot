@@ -9,6 +9,7 @@ from homeassistant.components.sensor import (
     RestoreSensor,
     SensorDeviceClass,
     SensorEntity,
+    SensorStateClass,
 )
 from homeassistant.const import EntityCategory, Platform
 from homeassistant.core import HomeAssistant, callback
@@ -28,7 +29,7 @@ from .devices.base import (
     EcoFlowSensorEntityDescription,
     GridRole,
 )
-from .entity import EcoFlowEntity, finite_or_none
+from .entity import EcoFlowEntity, counter_or_none, finite_or_none
 from .models import ConnectionState, DataSource
 
 _PLATFORM = Platform.SENSOR
@@ -101,7 +102,10 @@ class EcoFlowSensor(EcoFlowEntity, SensorEntity):
         if self.entity_description.grid_role is GridRole.SIGNED:
             signed = self._signed_grid_power()
             return None if signed is None else round(signed, 2)
-        return self._raw_value()
+        value = self._raw_value()
+        if self.entity_description.state_class == SensorStateClass.TOTAL_INCREASING:
+            return counter_or_none(value)
+        return value
 
     @property
     def icon(self) -> str | None:

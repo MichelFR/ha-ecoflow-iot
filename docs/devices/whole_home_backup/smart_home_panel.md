@@ -23,8 +23,8 @@ Legend: 🔧 = diagnostic entity · 💤 = disabled by default · 🌐 = HTTP-on
 | Device work time | main | duration | min | `heartbeat.workTime` | 🔧 💤 |
 | Grid voltage | main | voltage | V | `gridInfo.gridVol` | 🔧 |
 | Grid frequency | main | frequency | Hz | `gridInfo.gridFreq` | 🔧 |
-| Charge upper threshold | main | battery | % | `backupChaDiscCfg.forceChargeHigh` | 🔧 |
-| Discharge lower threshold | main | battery | % | `backupChaDiscCfg.discLower` | 🔧 |
+| Charge upper threshold | main | — | % | `backupChaDiscCfg.forceChargeHigh` | 🔧 |
+| Discharge lower threshold | main | — | % | `backupChaDiscCfg.discLower` | 🔧 |
 | Power | Circuit 1 | power | W | _computed_ | ⚠️ |
 | Name | Circuit 1 | — | — | _computed_ | 🔧 ⚠️ |
 | Grid energy today | Circuit 1 | energy | Wh | _computed_ | ⚠️ |

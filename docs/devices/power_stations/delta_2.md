@@ -43,7 +43,7 @@ Legend: 🔧 = diagnostic entity · 💤 = disabled by default · 🌐 = HTTP-on
 | LCD timeout | duration | s | `pd.lcdOffSec` | 🔧 |
 | Wi-Fi signal | signal_strength | dBm | `pd.wifiRssi` | 🔧 💤 |
 | Charge/discharge state | — | — | `pd.chgDsgState` | 🔧 |
-| Backup reserve level | battery | % | `pd.bpPowerSoc` | 🔧 |
+| Backup reserve level | — | % | `pd.bpPowerSoc` | 🔧 |
 | Battery SoC (BMS) | battery | % | `bms_bmsStatus.f32ShowSoc` |  |
 | Battery voltage | voltage | V | `bms_bmsStatus.vol` | 🔧 |
 | Battery current | current | A | `bms_bmsStatus.amp` | 🔧 |
@@ -65,8 +65,8 @@ Legend: 🔧 = diagnostic entity · 💤 = disabled by default · 🌐 = HTTP-on
 | Battery error code | — | — | `bms_bmsStatus.errCode` | 🔧 💤 |
 | Battery SoC (display) | battery | % | `bms_emsStatus.lcdShowSoc` | 💤 |
 | Battery SoC (display float) | battery | % | `bms_emsStatus.f32LcdShowSoc` | 💤 |
-| Charge upper limit | battery | % | `bms_emsStatus.maxChargeSoc` | 🔧 |
-| Discharge lower limit | battery | % | `bms_emsStatus.minDsgSoc` | 🔧 |
+| Charge upper limit | — | % | `bms_emsStatus.maxChargeSoc` | 🔧 |
+| Discharge lower limit | — | % | `bms_emsStatus.minDsgSoc` | 🔧 |
 | Time to full | duration | min | `bms_emsStatus.chgRemainTime` | 🔧 |
 | Time to empty | duration | min | `bms_emsStatus.dsgRemainTime` | 🔧 |
 | EMS charging voltage | voltage | mV | `bms_emsStatus.chgVol` | 🔧 💤 |
@@ -74,8 +74,8 @@ Legend: 🔧 = diagnostic entity · 💤 = disabled by default · 🌐 = HTTP-on
 | EMS charging status | — | — | `bms_emsStatus.chgState` | 🔧 |
 | Fan level | — | — | `bms_emsStatus.fanLevel` | 🔧 |
 | BMS model | — | — | `bms_emsStatus.bmsModel` | 🔧 💤 |
-| Smart Generator on SoC | battery | % | `bms_emsStatus.minOpenOilEb` | 🔧 |
-| Smart Generator off SoC | battery | % | `bms_emsStatus.maxCloseOilEb` | 🔧 |
+| Smart Generator on SoC | — | % | `bms_emsStatus.minOpenOilEb` | 🔧 |
+| Smart Generator off SoC | — | % | `bms_emsStatus.maxCloseOilEb` | 🔧 |
 | BMS warning state | — | — | `bms_emsStatus.bmsWarState` | 🔧 💤 |
 | AC charging power | power | W | `inv.inputWatts` |  |
 | AC output power | power | W | `inv.outputWatts` |  |

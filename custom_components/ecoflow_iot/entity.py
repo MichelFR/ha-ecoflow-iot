@@ -34,6 +34,25 @@ def finite_or_none(value: Any) -> Any:
     return value
 
 
+def counter_or_none(value: Any) -> Any:
+    """Return ``value`` if it is a valid reading for a ``TOTAL_INCREASING`` sensor.
+
+    A bool, a non-numeric value or a negative number is a firmware glitch, not
+    a meter reading. Recording it would make Home Assistant see a meter reset
+    and double-count energy in the long-term statistics, so report unknown
+    instead. Numeric strings are kept, because Home Assistant parses them.
+    """
+    if value is None or isinstance(value, bool):
+        return None
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return None
+    if not math.isfinite(number) or number < 0:
+        return None
+    return value
+
+
 def main_device_info(coordinator: EcoFlowCoordinator, sn: str) -> DeviceInfo:
     """Return the device info of the main (parent) device for ``sn``."""
     device = coordinator.devices[sn]

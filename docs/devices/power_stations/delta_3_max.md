@@ -27,9 +27,9 @@ Legend: 🔧 = diagnostic entity · 💤 = disabled by default · 🌐 = HTTP-on
 | Battery | battery | % | `cmsBattSoc` |  |
 | Time to empty | duration | min | `cmsDsgRemTime` | 🔧 |
 | Time to full | duration | min | `cmsChgRemTime` | 🔧 |
-| Charge upper limit | battery | % | `cmsMaxChgSoc` | 🔧 💤 |
-| Discharge lower limit | battery | % | `cmsMinDsgSoc` | 🔧 💤 |
-| Backup reserve level | battery | % | `backupReverseSoc` | 🔧 💤 |
+| Charge upper limit | — | % | `cmsMaxChgSoc` | 🔧 💤 |
+| Discharge lower limit | — | % | `cmsMinDsgSoc` | 🔧 💤 |
+| Backup reserve level | — | % | `backupReverseSoc` | 🔧 💤 |
 | Solar energy | energy | Wh | _integrated_ |  |
 
 ## Binary sensors

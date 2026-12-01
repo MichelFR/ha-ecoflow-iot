@@ -21,8 +21,8 @@ Legend: 🔧 = diagnostic entity · 💤 = disabled by default · 🌐 = HTTP-on
 | Home max current | main | current | A | `masterCur` | 🔧 |
 | Generator max output | main | power | W | `oilMaxOutputWatt` | 🔧 |
 | Charging power | main | power | W | `chargeWattPower` | 🔧 |
-| Charging limit | main | battery | % | `foceChargeHight` | 🔧 |
-| Backup reserve | main | battery | % | `backupReserveSoc` | 🔧 |
+| Charging limit | main | — | % | `foceChargeHight` | 🔧 |
+| Backup reserve | main | — | % | `backupReserveSoc` | 🔧 |
 | Power | Energy storage 1 | power | W | _computed_ |  |
 | Battery | Energy storage 1 | battery | % | `backupIncreInfo.Energy1Info.batteryPercentage` |  |
 | Power | Energy storage 2 | power | W | _computed_ |  |

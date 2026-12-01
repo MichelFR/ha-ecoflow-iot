@@ -35,9 +35,9 @@ Legend: 🔧 = diagnostic entity · 💤 = disabled by default · 🌐 = HTTP-on
 | Type-C 2 output power | power | W | `hs_yj751_pd_appshow_addr.outTypec2Pwr` |  |
 | USB 1 output power | power | W | `hs_yj751_pd_appshow_addr.outUsb1Pwr` |  |
 | USB 2 output power | power | W | `hs_yj751_pd_appshow_addr.outUsb2Pwr` |  |
-| Charge limit | battery | % | `hs_yj751_pd_app_set_info_addr.chgMaxSoc` | 🔧 💤 |
-| Discharge limit | battery | % | `hs_yj751_pd_app_set_info_addr.dsgMinSoc` | 🔧 💤 |
-| Backup reserve SOC | battery | % | `hs_yj751_pd_app_set_info_addr.sysBackupSoc` | 🔧 💤 |
+| Charge limit | — | % | `hs_yj751_pd_app_set_info_addr.chgMaxSoc` | 🔧 💤 |
+| Discharge limit | — | % | `hs_yj751_pd_app_set_info_addr.dsgMinSoc` | 🔧 💤 |
+| Backup reserve SOC | — | % | `hs_yj751_pd_app_set_info_addr.sysBackupSoc` | 🔧 💤 |
 | Backup reserve level | — | % | `hs_yj751_pd_app_set_info_addr.backupRatio` | 🔧 💤 |
 | Device standby time | duration | min | `hs_yj751_pd_app_set_info_addr.powerStandbyMins` | 🔧 💤 |
 | AC standby time | duration | min | `hs_yj751_pd_app_set_info_addr.acStandbyMins` | 🔧 💤 |

@@ -22,9 +22,9 @@ Legend: 🔧 = diagnostic entity · 💤 = disabled by default · 🌐 = HTTP-on
 | Time to empty | duration | min | `cmsDsgRemTime` | 🔧 |
 | Main battery time to full | duration | min | `bmsChgRemTime` | 🔧 💤 |
 | Main battery time to empty | duration | min | `bmsDsgRemTime` | 🔧 💤 |
-| Charge limit | battery | % | `cmsMaxChgSoc` | 🔧 |
-| Discharge limit | battery | % | `cmsMinDsgSoc` | 🔧 |
-| Backup reserve level | battery | % | `energyBackupStartSoc` | 🔧 |
+| Charge limit | — | % | `cmsMaxChgSoc` | 🔧 |
+| Discharge limit | — | % | `cmsMinDsgSoc` | 🔧 |
+| Backup reserve level | — | % | `energyBackupStartSoc` | 🔧 |
 | Total input power | power | W | `powInSumW` |  |
 | Total output power | power | W | `powOutSumW` |  |
 | High-voltage AC output power | power | W | `powGetAcHvOut` |  |
@@ -65,10 +65,10 @@ Legend: 🔧 = diagnostic entity · 💤 = disabled by default · 🌐 = HTTP-on
 | AC standby timeout | duration | min | `acStandbyTime` | 🔧 💤 |
 | DC standby timeout | duration | min | `dcStandbyTime` | 🔧 💤 |
 | Device standby timeout | duration | min | `devStandbyTime` | 🔧 💤 |
-| Smart Generator auto-start SOC | battery | % | `cmsOilOnSoc` | 🔧 💤 |
-| Smart Generator auto-stop SOC | battery | % | `cmsOilOffSoc` | 🔧 💤 |
-| Generator/solar hybrid mode max SOC | battery | % | `generatorPvHybridModeSocMax` | 🔧 💤 |
-| AC always-on minimum SOC | battery | % | `acAlwaysOnMiniSoc` | 🔧 💤 |
+| Smart Generator auto-start SOC | — | % | `cmsOilOnSoc` | 🔧 💤 |
+| Smart Generator auto-stop SOC | — | % | `cmsOilOffSoc` | 🔧 💤 |
+| Generator/solar hybrid mode max SOC | — | % | `generatorPvHybridModeSocMax` | 🔧 💤 |
+| AC always-on minimum SOC | — | % | `acAlwaysOnMiniSoc` | 🔧 💤 |
 | Screen brightness | — | % | `lcdLight` | 🔧 💤 |
 | Charge/discharge state | — | — | `cmsChgDsgState` | 🔧 💤 |
 | Multi-battery charge/discharge mode | — | — | `multiBpChgDsgMode` | 🔧 💤 |

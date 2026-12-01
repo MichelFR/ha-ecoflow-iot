@@ -62,10 +62,10 @@ Legend: 🔧 = diagnostic entity · 💤 = disabled by default · 🌐 = HTTP-on
 | Battery full capacity | — | mAh | `bms_bmsStatus.fullCap` | 🔧 |
 | Battery design capacity | — | mAh | `bms_bmsStatus.designCap` | 🔧 💤 |
 | Battery remaining time | duration | min | `bms_bmsStatus.remainTime` | 🔧 💤 |
-| Discharge lower limit | battery | % | `bms_emsStatus.minDsgSoc` | 🔧 |
-| Charge upper limit | battery | % | `bms_emsStatus.maxChgSoc` | 🔧 |
-| Smart Generator on SoC | battery | % | `bms_emsStatus.openOilEbSocMin` | 🔧 |
-| Smart Generator off SoC | battery | % | `bms_emsStatus.closeOilEbSocMax` | 🔧 |
+| Discharge lower limit | — | % | `bms_emsStatus.minDsgSoc` | 🔧 |
+| Charge upper limit | — | % | `bms_emsStatus.maxChgSoc` | 🔧 |
+| Smart Generator on SoC | — | % | `bms_emsStatus.openOilEbSocMin` | 🔧 |
+| Smart Generator off SoC | — | % | `bms_emsStatus.closeOilEbSocMax` | 🔧 |
 | EMS charging voltage | voltage | V | `bms_emsStatus.chgVol` | 🔧 💤 |
 | Screen timeout | duration | s | `pd.blTime` | 🔧 💤 |
 | Battery charge energy | energy | Wh | _integrated_ |  |
