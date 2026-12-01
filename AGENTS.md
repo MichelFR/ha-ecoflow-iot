@@ -15,6 +15,9 @@ custom_components/ecoflow_iot/
 │   ├── commands.py command builders (stream envelope / legacy / cmdSet)
 │   ├── __init__.py DEVICE_REGISTRY + resolve_device(sn, quota)
 │   └── <category>/ power_stations, solar_systems, home_battery, smart_living, whole_home_backup
+├── compat.py       minimum HA version gate (keep MIN_HA_VERSION in sync with hacs.json)
+├── __init__.py / config_flow.py  thin entry points: load integration.py / flow.py on a
+│                   supported HA, else explain "requires HA X" (no new-HA imports here)
 ├── coordinator.py  MQTT-first + HTTP fallback, write dispatch, connection state
 ├── entity.py       shared entity base
 └── sensor.py / binary_sensor.py / switch.py / number.py / select.py / light.py / button.py

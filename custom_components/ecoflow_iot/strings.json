@@ -36,6 +36,7 @@
       "unknown": "Unexpected error."
     },
     "abort": {
+      "unsupported_ha_version": "EcoFlow IoT requires Home Assistant {min_version} or newer, but this is Home Assistant {ha_version}. Update Home Assistant, then add the integration again.",
       "already_configured": "These credentials are already configured.",
       "reauth_successful": "Re-authentication was successful."
     }
