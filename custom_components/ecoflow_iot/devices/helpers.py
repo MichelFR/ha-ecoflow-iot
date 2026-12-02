@@ -134,6 +134,24 @@ def ipv4_le(value: Any) -> str | None:
     return ".".join(str((raw >> shift) & 0xFF) for shift in (0, 8, 16, 24))
 
 
+def packed_version(value: Any) -> str | None:
+    """Format a packed 32-bit firmware version as ``a.b.c.d`` (None-safe).
+
+    EcoFlow packs versions one byte per component with the major version in the
+    high byte (``33620049`` -> ``2.1.0.81``). ``0`` and ``0xFFFFFFFF`` mean
+    "not reported" (e.g. the Stream's ``sysLoaderVer``).
+    """
+    if value is None or isinstance(value, bool):
+        return None
+    try:
+        raw = int(value)
+    except (TypeError, ValueError):
+        return None
+    if raw <= 0 or raw >= 0xFFFFFFFF:
+        return None
+    return ".".join(str((raw >> shift) & 0xFF) for shift in (24, 16, 8, 0))
+
+
 def to_bool(value: Any) -> bool | None:
     """Coerce a quota value to bool (None-safe)."""
     if value is None:

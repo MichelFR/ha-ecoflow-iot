@@ -35,6 +35,11 @@ def install_ha_stub() -> None:
     event.async_track_time_interval = lambda *args, **kwargs: (lambda: None)
     sys.modules["homeassistant.helpers.event"] = event
 
+    device_registry = types.ModuleType("homeassistant.helpers.device_registry")
+    device_registry.async_get = lambda hass: None
+    sys.modules["homeassistant.helpers.device_registry"] = device_registry
+    helpers.device_registry = device_registry
+
     issue_registry = types.ModuleType("homeassistant.helpers.issue_registry")
     issue_registry.IssueSeverity = types.SimpleNamespace(WARNING="warning")
     issue_registry.async_create_issue = lambda *args, **kwargs: None
@@ -147,6 +152,8 @@ def make_coordinator(now: float = 1000.0) -> EcoFlowCoordinator:
     coord._watchdog_warned = False
     coord._restart_lock = asyncio.Lock()
     coord.devices = {"fresh": object(), "stale": object(), "never": object()}
+    coord.parent_device_ids = {}
+    coord._registry_firmware = {}
     coord.data = {
         "fresh": DeviceState(
             sn="fresh",
@@ -341,3 +348,52 @@ def test_mqtt_push_does_not_reset_refresh_timer(monkeypatch):
     assert coord.last_update_success is True
     assert coord.data["fresh"].quota["a"] == 1
     assert coord.data["fresh"].online is False
+
+
+class FakeDeviceRegistry:
+    def __init__(self) -> None:
+        self.updates: list[tuple[str, dict]] = []
+
+    def async_update_device(self, device_id: str, **changes) -> None:
+        self.updates.append((device_id, changes))
+
+
+class FirmwareDevice:
+    def firmware_version(self, quota):
+        return quota.get("fw")
+
+
+def test_firmware_change_updates_device_registry(monkeypatch):
+    """An over-the-air update must reach the device page without a reload."""
+    monkeypatch.setattr(coordinator_module.time, "time", lambda: 1000.0)
+    registry = FakeDeviceRegistry()
+    monkeypatch.setattr(coordinator_module.dr, "async_get", lambda hass: registry)
+    coord = make_coordinator()
+    coord.hass = None
+    coord.devices["fresh"] = FirmwareDevice()
+    coord.parent_device_ids["fresh"] = "dev-1"
+
+    coord._handle_quota("fresh", {"fw": "1.0"})
+    coord._handle_quota("fresh", {"other": 1})  # unchanged: no registry write
+    coord._handle_quota("fresh", {"fw": "1.1"})
+
+    assert registry.updates == [
+        ("dev-1", {"sw_version": "1.0"}),
+        ("dev-1", {"sw_version": "1.1"}),
+    ]
+    assert coord.firmware_version("fresh") == "1.1"
+
+
+def test_firmware_unknown_does_not_touch_registry(monkeypatch):
+    monkeypatch.setattr(coordinator_module.time, "time", lambda: 1000.0)
+    registry = FakeDeviceRegistry()
+    monkeypatch.setattr(coordinator_module.dr, "async_get", lambda hass: registry)
+    coord = make_coordinator()
+    coord.hass = None
+    coord.devices["fresh"] = FirmwareDevice()
+    coord.parent_device_ids["fresh"] = "dev-1"
+
+    coord._handle_quota("fresh", {"a": 1})  # no version reported
+    coord._handle_quota("stale", {"fw": "1.0"})  # no registered parent
+
+    assert registry.updates == []

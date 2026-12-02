@@ -56,13 +56,18 @@ def counter_or_none(value: Any) -> Any:
 def main_device_info(coordinator: EcoFlowCoordinator, sn: str) -> DeviceInfo:
     """Return the device info of the main (parent) device for ``sn``."""
     device = coordinator.devices[sn]
-    return DeviceInfo(
+    info = DeviceInfo(
         identifiers={(DOMAIN, sn)},
         manufacturer=MANUFACTURER,
         model=device.model_name,
         name=device.model_name,
         serial_number=sn,
     )
+    # Only set when known: a None here would wipe a version already stored in
+    # the registry whenever an entity is added before the first quota arrives.
+    if (sw_version := coordinator.firmware_version(sn)) is not None:
+        info["sw_version"] = sw_version
+    return info
 
 
 class EcoFlowEntity(CoordinatorEntity[EcoFlowCoordinator]):

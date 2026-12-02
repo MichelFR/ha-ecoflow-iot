@@ -204,6 +204,15 @@ class EcoFlowDevice:
         """Return the model name shown in the device registry."""
         return self.model
 
+    def firmware_version(self, quota: Mapping[str, Any]) -> str | None:
+        """Return the firmware version for the device registry, if reported.
+
+        Shown as the device's firmware on its Home Assistant device page. The
+        default is None (unknown); devices whose quota carries a version
+        override this.
+        """
+        return None
+
     def entity_descriptions(self, platform: Platform) -> list[_EcoFlowDescription]:
         """Return the entity descriptions for a platform (empty by default)."""
         return []

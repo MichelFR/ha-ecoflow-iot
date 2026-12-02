@@ -49,9 +49,23 @@ from ..helpers import (
     battery_charging_icon,
     ipv4_le as _ipv4_le,
     milli as _scale_1000,
+    packed_version,
     quota_get,
     round2 as _round2,
 )
+
+def _stream_firmware(quota: Mapping[str, Any]) -> str | None:
+    """Main firmware (``sysVer``) plus the Wi-Fi/IoT module (``iotVersion``).
+
+    The two are updated separately (an app update can bump only the IoT
+    module), so both are shown: ``2.1.0.81 (IoT 1.0.2.22)``.
+    """
+    main = packed_version(quota.get("sysVer"))
+    iot = packed_version(quota.get("iotVersion"))
+    if main and iot:
+        return f"{main} (IoT {iot})"
+    return main or (f"IoT {iot}" if iot else None)
+
 
 # Quota keys that only the battery-equipped variants report.
 _BATTERY_MARKERS = ("cmsBattSoc", "bmsBattSoc", "soc")
@@ -1466,6 +1480,10 @@ class StreamDevice(EcoFlowDevice):
     sn_prefixes = ("BK",)
     pv_string_count = 4
 
+    def firmware_version(self, quota: Mapping[str, Any]) -> str | None:
+        """Main and IoT-module firmware, e.g. ``2.1.0.81 (IoT 1.0.2.22)``."""
+        return _stream_firmware(quota)
+
     def build_command(self, command: dict[str, Any]) -> dict[str, Any]:
         """Wrap the control params in the Stream routing envelope."""
         return build_stream_command(command)
@@ -1524,6 +1542,10 @@ class StreamMicroinverterDevice(EcoFlowDevice):
     model = "EcoFlow Stream Microinverter"
     sn_prefixes = ("BK",)
     pv_string_count = 2
+
+    def firmware_version(self, quota: Mapping[str, Any]) -> str | None:
+        """Main and IoT-module firmware, e.g. ``2.1.0.81 (IoT 1.0.2.22)``."""
+        return _stream_firmware(quota)
 
     @classmethod
     def matches(cls, sn: str, quota: Mapping[str, Any]) -> bool:

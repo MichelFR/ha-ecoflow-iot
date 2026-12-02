@@ -25,7 +25,7 @@ from typing import Any
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
-from homeassistant.helpers import issue_registry as ir
+from homeassistant.helpers import device_registry as dr, issue_registry as ir
 from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
@@ -93,6 +93,9 @@ class EcoFlowCoordinator(DataUpdateCoordinator[dict[str, DeviceState]]):
         # Device-registry id of each main device, filled during entry setup;
         # child devices reference it as their parent.
         self.parent_device_ids: dict[str, str] = {}
+        # Last firmware version written to each main device's registry entry, so
+        # the registry is only touched when a firmware update changes it.
+        self._registry_firmware: dict[str, str] = {}
         # Devices found on the account that got no entities — either unsupported
         # or a smart plug excluded by the opt-in option. Their raw quota is kept
         # so it can be surfaced in diagnostics for future entity mapping.
@@ -394,6 +397,7 @@ class EcoFlowCoordinator(DataUpdateCoordinator[dict[str, DeviceState]]):
                 # resync the full snapshot without demoting the live source.
                 state.quota.update(quota)
             state.last_full_ts = time.time()
+            self._sync_firmware(sn)
 
         await self._async_refresh_http_only(exclude=stale_sns | resync_sns)
         return self.data
@@ -466,6 +470,7 @@ class EcoFlowCoordinator(DataUpdateCoordinator[dict[str, DeviceState]]):
         state.online = True
         if full:
             state.last_full_ts = state.last_mqtt_ts
+        self._sync_firmware(sn)
         self._push_update(sn)
 
     @callback
@@ -475,6 +480,32 @@ class EcoFlowCoordinator(DataUpdateCoordinator[dict[str, DeviceState]]):
             return
         state.online = online
         self._push_update(sn)
+
+    def firmware_version(self, sn: str) -> str | None:
+        """Firmware version of main device ``sn`` from its live quota, if known."""
+        device = self.devices.get(sn)
+        state = self.data.get(sn) if self.data else None
+        if device is None or state is None:
+            return None
+        return device.firmware_version(state.quota)
+
+    @callback
+    def _sync_firmware(self, sn: str) -> None:
+        """Push a changed firmware version into the device registry.
+
+        Entities only set the version when they are added, so without this an
+        over-the-air update would show the old firmware until the next reload.
+        """
+        device_id = self.parent_device_ids.get(sn)
+        if device_id is None:
+            return
+        version = self.firmware_version(sn)
+        if version is None:
+            return
+        if self._registry_firmware.get(sn) == version:
+            return
+        dr.async_get(self.hass).async_update_device(device_id, sw_version=version)
+        self._registry_firmware[sn] = version
 
     @callback
     def _push_update(self, sn: str) -> None:
