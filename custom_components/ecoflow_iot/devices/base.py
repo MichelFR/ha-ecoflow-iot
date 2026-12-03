@@ -185,6 +185,10 @@ class EcoFlowDevice:
 
     model: str = "EcoFlow Device"
     sn_prefixes: tuple[str, ...] = ()
+    # Raw quota keys written to the ``<package>.trace`` debug logger for every
+    # MQTT push / HTTP snapshot that contains them, so a user can capture the
+    # device's own readings (before any merging) when chasing bad values.
+    trace_keys: tuple[str, ...] = ()
 
     def __init__(self, sn: str) -> None:
         """Bind the device to a serial number."""

@@ -1473,12 +1473,45 @@ _SELECTS: tuple[EcoFlowSelectEntityDescription, ...] = (
 )
 
 
+# Solar / grid / battery power fields traced for issue #36: during a grid
+# charge the firmware intermittently reports the charge power as solar
+# (powGetPvSum) with powGetSysGrid at 0. The per-string and low-level inverter
+# fields show whether the bad samples can be told apart from real production.
+_POWER_TRACE_KEYS: tuple[str, ...] = (
+    "powGetPvSum",
+    "powGetPv",
+    "powGetPv2",
+    "powGetPv3",
+    "powGetPv4",
+    "plugInInfoPvAmp",
+    "plugInInfoPv2Amp",
+    "plugInInfoPv3Amp",
+    "plugInInfoPv4Amp",
+    "pinPv1",
+    "pinPv2",
+    "pinPv3",
+    "pinPv4",
+    "pvIoutFilt",
+    "powGetSysGrid",
+    "gridConnectionPower",
+    "sysGridConnectionPower",
+    "acTotalActivePower",
+    "ongridInActivePower",
+    "powGetBpCms",
+    "powGetSysLoad",
+    "powGetSysLoadFromGrid",
+    "powGetSysLoadFromPv",
+    "powGetSysLoadFromBp",
+)
+
+
 class StreamDevice(EcoFlowDevice):
     """Full-featured Stream device (Ultra / Ultra X / AC / AC Pro / Pro)."""
 
     model = "EcoFlow Stream"
     sn_prefixes = ("BK",)
     pv_string_count = 4
+    trace_keys = _POWER_TRACE_KEYS
 
     def firmware_version(self, quota: Mapping[str, Any]) -> str | None:
         """Main and IoT-module firmware, e.g. ``2.1.0.81 (IoT 1.0.2.22)``."""
@@ -1542,6 +1575,7 @@ class StreamMicroinverterDevice(EcoFlowDevice):
     model = "EcoFlow Stream Microinverter"
     sn_prefixes = ("BK",)
     pv_string_count = 2
+    trace_keys = _POWER_TRACE_KEYS
 
     def firmware_version(self, quota: Mapping[str, Any]) -> str | None:
         """Main and IoT-module firmware, e.g. ``2.1.0.81 (IoT 1.0.2.22)``."""

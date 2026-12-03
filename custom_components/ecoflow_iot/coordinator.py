@@ -46,6 +46,9 @@ from .devices import EcoFlowDevice, is_silenced, resolve_device
 from .models import Certification, ConnectionState, DataSource, DeviceState
 
 _LOGGER = logging.getLogger(__name__)
+# Opt-in raw sample trace (see EcoFlowDevice.trace_keys). Enable on its own with
+# ``logger.set_level: {custom_components.ecoflow_iot.trace: debug}``.
+_TRACE_LOGGER = logging.getLogger(f"{__package__}.trace")
 
 # Repair-issue ids raised during device discovery; refreshed on every setup.
 _DISCOVERY_ISSUE_PATTERN = r"(?:unsupported_device|device_not_served)_"
@@ -390,6 +393,7 @@ class EcoFlowCoordinator(DataUpdateCoordinator[dict[str, DeviceState]]):
             state = self.data.get(sn)
             if state is None:
                 continue
+            self._trace(sn, "http", quota)
             if sn in stale_sns:
                 state.merge_quota(quota, DataSource.HTTP)
             else:
@@ -462,6 +466,7 @@ class EcoFlowCoordinator(DataUpdateCoordinator[dict[str, DeviceState]]):
         state = self.data.get(sn)
         if state is None:
             return
+        self._trace(sn, "mqtt-full" if full else "mqtt", values)
         state.merge_quota(values, DataSource.MQTT)
         state.last_mqtt_ts = time.time()
         # The device is demonstrably talking to us — heal a stale offline flag
@@ -472,6 +477,22 @@ class EcoFlowCoordinator(DataUpdateCoordinator[dict[str, DeviceState]]):
             state.last_full_ts = state.last_mqtt_ts
         self._sync_firmware(sn)
         self._push_update(sn)
+
+    def _trace(self, sn: str, source: str, values: dict[str, Any]) -> None:
+        """Log the device's traced keys exactly as received, if tracing is on."""
+        if not _TRACE_LOGGER.isEnabledFor(logging.DEBUG):
+            return
+        device = self.devices.get(sn)
+        if device is None or not device.trace_keys:
+            return
+        sample = {k: values[k] for k in device.trace_keys if k in values}
+        if sample:
+            _TRACE_LOGGER.debug(
+                "%s %s %s",
+                redact_sn(sn),
+                source,
+                " ".join(f"{k}={v}" for k, v in sample.items()),
+            )
 
     @callback
     def _handle_status(self, sn: str, online: bool) -> None:
