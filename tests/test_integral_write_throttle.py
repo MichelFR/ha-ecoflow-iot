@@ -23,6 +23,7 @@ class Probe(sensor.EcoFlowIntegralSensor):
         self._written_ts = None
         self.power = 100.0
         self.now = datetime(2026, 1, 1, tzinfo=timezone.utc)
+        self.coordinator = types.SimpleNamespace(update_interval=timedelta(seconds=60))
 
     def _current_power(self):
         return self.power

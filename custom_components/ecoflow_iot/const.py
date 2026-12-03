@@ -63,6 +63,11 @@ OPERATE_LATEST_QUOTAS: Final = "latestQuotas"
 DEFAULT_POLL_INTERVAL: Final = 60  # seconds
 INTEGRAL_WRITE_INTERVAL: Final = timedelta(seconds=10)
 INTEGRAL_WRITE_THRESHOLD_WH: Final = 1.0
+# Integral energy sensors never bridge a gap between samples longer than this
+# many poll intervals (nor shorter than the floor): averaging two readings
+# across a long dropout invents energy that was never measured.
+INTEGRAL_MAX_GAP_POLLS: Final = 3
+INTEGRAL_MAX_GAP_FLOOR: Final = timedelta(minutes=5)
 DEFAULT_MQTT_STALE_SECONDS: Final = 120  # consider MQTT stale after this many seconds
 # How often to actively pull fresh data over MQTT by publishing a "latestQuotas"
 # get request (0 disables). The official app does this rather than relying purely

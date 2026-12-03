@@ -19,7 +19,10 @@ from homeassistant.util import dt as dt_util
 from . import EcoFlowConfigEntry
 from .const import (
     DATA_RESET_ENERGY_IDS,
+    DEFAULT_POLL_INTERVAL,
     DOMAIN,
+    INTEGRAL_MAX_GAP_FLOOR,
+    INTEGRAL_MAX_GAP_POLLS,
     INTEGRAL_WRITE_INTERVAL,
     INTEGRAL_WRITE_THRESHOLD_WH,
 )
@@ -133,7 +136,8 @@ class EcoFlowIntegralSensor(EcoFlowEntity, RestoreSensor):
     (trapezoidal rule) into a monotonically increasing Wh total suitable for the
     Home Assistant Energy Dashboard. The total is restored across restarts so
     statistics stay continuous, and the integration pauses (rather than bridges)
-    whenever the source value is unavailable or the device goes offline.
+    whenever the source value is unavailable, the device goes offline, or two
+    samples are further apart than ``_max_gap()``.
     """
 
     entity_description: EcoFlowIntegralSensorEntityDescription
@@ -215,8 +219,9 @@ class EcoFlowIntegralSensor(EcoFlowEntity, RestoreSensor):
             and self._last_power is not None
             and self._last_ts is not None
         ):
-            dt_hours = (now - self._last_ts).total_seconds() / 3600.0
-            if dt_hours > 0:
+            gap = now - self._last_ts
+            dt_hours = gap.total_seconds() / 3600.0
+            if dt_hours > 0 and gap <= self._max_gap():
                 self._energy_wh += (power + self._last_power) / 2.0 * dt_hours
         self._last_ts = now
         self._last_power = power
@@ -224,6 +229,13 @@ class EcoFlowIntegralSensor(EcoFlowEntity, RestoreSensor):
             self._written_wh = self._energy_wh
             self._written_ts = now
             self.async_write_ha_state()
+
+    def _max_gap(self) -> timedelta:
+        """Longest sample gap still integrated, scaled to the poll interval."""
+        interval = self.coordinator.update_interval or timedelta(
+            seconds=DEFAULT_POLL_INTERVAL
+        )
+        return max(interval * INTEGRAL_MAX_GAP_POLLS, INTEGRAL_MAX_GAP_FLOOR)
 
     def _should_write(self, now: datetime) -> bool:
         if self._written_ts is None or self._written_wh is None:
