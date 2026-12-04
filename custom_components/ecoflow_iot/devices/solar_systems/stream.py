@@ -331,9 +331,9 @@ _BATTERY_SENSORS: tuple[EcoFlowSensorEntityDescription, ...] = (
     ),
     # accuChgEnergy/accuDsgEnergy are not in the documented quota schema, but
     # newer Stream firmware does report these device-side lifetime totals over
-    # MQTT. Kept disabled by default so they don't double up with the
-    # powGetBpCms-derived charge/discharge energy below, which remains the
-    # Energy-Dashboard default.
+    # MQTT. Kept disabled by default: the Battery charge/discharge energy
+    # sensors below follow these counters whenever they are reported, so these
+    # would only duplicate them.
     EcoFlowSensorEntityDescription(
         key="accu_chg_energy",
         translation_key="accu_chg_energy",
@@ -707,7 +707,8 @@ _BATTERY_ENERGY_SENSORS: tuple[EcoFlowIntegralSensorEntityDescription, ...] = (
         native_unit_of_measurement=UnitOfEnergy.WATT_HOUR,
         suggested_display_precision=1,
         power_fn=_battery_charge_power,
-        available_fn=lambda q: "powGetBpCms" in q,
+        counter_key="accuChgEnergy",
+        available_fn=lambda q: "powGetBpCms" in q or "accuChgEnergy" in q,
     ),
     EcoFlowIntegralSensorEntityDescription(
         key="battery_discharge_energy",
@@ -718,7 +719,8 @@ _BATTERY_ENERGY_SENSORS: tuple[EcoFlowIntegralSensorEntityDescription, ...] = (
         native_unit_of_measurement=UnitOfEnergy.WATT_HOUR,
         suggested_display_precision=1,
         power_fn=_battery_discharge_power,
-        available_fn=lambda q: "powGetBpCms" in q,
+        counter_key="accuDsgEnergy",
+        available_fn=lambda q: "powGetBpCms" in q or "accuDsgEnergy" in q,
     ),
 )
 

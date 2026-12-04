@@ -121,9 +121,16 @@ class EcoFlowIntegralSensorEntityDescription(EcoFlowSensorEntityDescription):
 
     ``power_fn`` is optional when ``grid_role`` is set (IMPORT/EXPORT): the
     instantaneous power is then derived from the normalised signed grid field.
+
+    ``counter_key`` names a device-side lifetime Wh counter for the same flow.
+    While the quota carries it, the sensor adds the counter's increases instead
+    of integrating power (exact, and right even where the power field can't
+    tell the direction); it falls back to ``power_fn`` until the counter shows
+    up. The entity keeps its own running total, so switching is seamless.
     """
 
     power_fn: PowerFn | None = None
+    counter_key: str | None = None
 
 
 @dataclass(frozen=True, kw_only=True)

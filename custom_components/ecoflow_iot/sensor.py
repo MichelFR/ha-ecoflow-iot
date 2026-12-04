@@ -141,6 +141,8 @@ class EcoFlowIntegralSensor(EcoFlowEntity, RestoreSensor):
     """
 
     entity_description: EcoFlowIntegralSensorEntityDescription
+    # Last device-counter reading (``counter_key``), or None while integrating power.
+    _last_counter: float | None = None
 
     def __init__(
         self,
@@ -210,21 +212,39 @@ class EcoFlowIntegralSensor(EcoFlowEntity, RestoreSensor):
             return None if signed is None else role.leg_power(signed)
         return finite_or_none(self.entity_description.power_fn(self._quota))
 
+    def _current_counter(self) -> float | None:
+        """Device-side lifetime Wh counter for this flow, if the quota has one."""
+        key = self.entity_description.counter_key
+        if key is None or self._state is None:
+            return None
+        value = counter_or_none(self._quota.get(key))
+        return None if value is None else float(value)
+
     def _accumulate(self, *, write: bool) -> None:
-        """Add ``power * dt`` (trapezoidal) since the previous sample."""
+        """Add the counter's increase, else ``power * dt`` (trapezoidal)."""
         now = dt_util.utcnow()
-        power = self._current_power()
-        if (
-            power is not None
-            and self._last_power is not None
-            and self._last_ts is not None
-        ):
-            gap = now - self._last_ts
-            dt_hours = gap.total_seconds() / 3600.0
-            if dt_hours > 0 and gap <= self._max_gap():
-                self._energy_wh += (power + self._last_power) / 2.0 * dt_hours
+        counter = self._current_counter()
+        if counter is not None:
+            # A drop means the device counter was reset: re-seed, add nothing.
+            if self._last_counter is not None and counter > self._last_counter:
+                self._energy_wh += counter - self._last_counter
+            self._last_counter = counter
+            # Restart power integration cleanly if the counter goes away.
+            self._last_power = None
+        else:
+            self._last_counter = None
+            power = self._current_power()
+            if (
+                power is not None
+                and self._last_power is not None
+                and self._last_ts is not None
+            ):
+                gap = now - self._last_ts
+                dt_hours = gap.total_seconds() / 3600.0
+                if dt_hours > 0 and gap <= self._max_gap():
+                    self._energy_wh += (power + self._last_power) / 2.0 * dt_hours
+            self._last_power = power
         self._last_ts = now
-        self._last_power = power
         if write and self._should_write(now):
             self._written_wh = self._energy_wh
             self._written_ts = now

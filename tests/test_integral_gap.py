@@ -35,6 +35,9 @@ class Probe(sensor.EcoFlowIntegralSensor):
     def _current_power(self):
         return self.power
 
+    def _current_counter(self):
+        return None
+
     def async_write_ha_state(self):
         pass
 
