@@ -793,10 +793,10 @@ _BMS_STATUS_SENSORS: tuple[EcoFlowSensorEntityDescription, ...] = (
         key="bms_design_cap",
         mqtt_key="bms_bmsStatus.designCap",
         name="Battery design capacity",
-        device_class=SensorDeviceClass.ENERGY_STORAGE,
+        # Charge in mAh, not energy: no device_class, since ENERGY_STORAGE only
+        # accepts energy units (and would offer it as an Energy-dashboard
+        # battery capacity, which must be Wh/kWh).
         state_class=SensorStateClass.MEASUREMENT,
-        # mAh — no direct HA unit; store as Wh approximation is ambiguous,
-        # so expose raw mAh with a custom unit
         native_unit_of_measurement="mAh",
         entity_category=EntityCategory.DIAGNOSTIC,
         entity_registry_enabled_default=False,

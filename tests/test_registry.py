@@ -176,6 +176,15 @@ for cls in DEVICE_REGISTRY:
         assert len(keys) == len(set(keys)), f"{cls.__name__} dup keys on {p}"
         counts[p.split('.')[-1]] = len(descs)
         for d in descs:
+            # Energy device classes need an energy unit: anything else (mAh, no
+            # unit) makes HA log an invalid-unit warning, and an ENERGY_STORAGE
+            # sensor is offered as the Energy dashboard's battery capacity.
+            if p.endswith(".SENSOR") and str(d.device_class).split(".")[-1] in (
+                "ENERGY", "ENERGY_STORAGE"
+            ):
+                assert str(d.native_unit_of_measurement).startswith("UnitOfEnergy"), (
+                    f"{cls.__name__}.{d.key}: {d.device_class} needs a UnitOfEnergy "
+                    f"unit, got {d.native_unit_of_measurement!r}")
             # A BATTERY sensor means "battery level": a configured limit tagged
             # as one shows up in low-battery alerts and device headers.
             if p.endswith("SENSOR") and str(d.device_class).endswith("BATTERY"):

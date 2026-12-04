@@ -34,7 +34,7 @@ Legend: 🔧 = diagnostic entity · 💤 = disabled by default · 🌐 = HTTP-on
 | Input power | Battery pack | power | W | `inWatts` |  |
 | Output power | Battery pack | power | W | `outWatts` |  |
 | Remaining time | Battery pack | duration | min | `remainTime` | 🔧 |
-| Full capacity | Battery pack | energy_storage | — | `fullCap` | 🔧 💤 |
+| Full capacity | Battery pack | — | mAh | `fullCap` | 🔧 💤 |
 | Remaining capacity | Battery pack | — | — | `remainCap` | 🔧 💤 |
 | Design capacity | Battery pack | — | — | `designCap` | 🔧 💤 |
 | Charge upper limit | Battery pack | — | % | `chgSetSoc` | 🔧 |

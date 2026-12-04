@@ -238,10 +238,10 @@ _BP_SENSORS: tuple[EcoFlowSensorEntityDescription, ...] = (
         mqtt_key="fullCap",
         name="Full capacity",
         child_device=_CHILD_BP,
-        device_class=SensorDeviceClass.ENERGY_STORAGE,
+        # fullCap is charge in mAh, not energy: no Wh conversion without the
+        # pack voltage, and ENERGY_STORAGE only accepts energy units.
         state_class=SensorStateClass.MEASUREMENT,
-        # fullCap is in mAh; no direct Wh conversion without voltage,
-        # expose as-is in mAh (no standard HA unit for mAh capacity)
+        native_unit_of_measurement="mAh",
         entity_category=EntityCategory.DIAGNOSTIC,
         entity_registry_enabled_default=False,
     ),

@@ -85,7 +85,7 @@ Legend: 🔧 = diagnostic entity · 💤 = disabled by default · 🌐 = HTTP-on
 | Battery current | current | A | `bms_bmsStatus.amp` | 🔧 💤 |
 | Battery temperature | temperature | °C | `bms_bmsStatus.temp` | 🔧 |
 | Battery health | — | % | `bms_bmsStatus.soh` | 🔧 |
-| Battery design capacity | energy_storage | mAh | `bms_bmsStatus.designCap` | 🔧 💤 |
+| Battery design capacity | — | mAh | `bms_bmsStatus.designCap` | 🔧 💤 |
 | Battery remaining capacity | — | mAh | `bms_bmsStatus.remainCap` | 🔧 💤 |
 | Battery full capacity | — | mAh | `bms_bmsStatus.fullCap` | 🔧 💤 |
 | Battery input power | power | W | `bms_bmsStatus.inputWatts` | 💤 |
