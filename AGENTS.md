@@ -104,6 +104,14 @@ The platform files (`sensor.py`, …) are generic and need **no changes** for a 
 - Device spec markdowns are **not committed** (licensing); fetch on demand.
 - **Never change an existing `key=`**: it is the entity's unique ID (`{sn}_{key}`), so
   changing it orphans users' entities and history. Renaming `name=` is fine.
+- Energy device classes (`ENERGY`, `ENERGY_STORAGE`) need a `UnitOfEnergy` unit; a
+  charge in mAh gets no device class. `ENERGY_STORAGE` + Wh is what the Energy dashboard
+  offers as the battery *capacity* sensor, so only use it for real capacity/stored energy
+  (`tests/test_registry.py` enforces the unit).
+- The README is also shown in the HA Marketplace. Wrap GitHub-only parts (badges, install
+  steps, contributor sections) in `<!-- ha-marketplace:exclude-start -->` /
+  `<!-- ha-marketplace:exclude-end -->`. `manifest.json` `connectivity` is `["cloud"]`
+  (EcoFlow's MQTT broker is their cloud, not a user broker, so not `mqtt`).
 - Multi-module devices whose quota is nested per module (Power Kits:
   `{module: {moduleSn: {...}}}`) must read each field from its own module — see
   `_module_view` / `_scoped` in `power_kits.py`; shared field names are common.

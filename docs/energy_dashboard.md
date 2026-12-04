@@ -17,6 +17,34 @@ The Energy Dashboard has two layers, and each category dialog reflects them:
 So you can always leave the power/SoC fields empty — the dashboard still works fully
 from the energy sensors.
 
+## Adding the battery (Home Assistant 2026.12+)
+
+Since 2026.12, adding a home battery first asks **what your battery measures**:
+
+- **Only total in and out** ← **pick this for every EcoFlow device.** Then select
+  **Battery charge energy** (into the battery) and **Battery discharge energy** (out of
+  the battery). Home Assistant estimates where that energy came from and went to.
+- **Separately for grid, solar and home** — needs four meters (charged from grid,
+  charged from solar, discharged to home, discharged to grid). None of the EcoFlow
+  developer API schemas report the battery's flows split by source or destination
+  (Stream, STREAM 5000 and PowerOcean only give net battery, PV, grid and load power), so
+  the integration doesn't provide these sensors. Splitting them in the integration would
+  only move Home Assistant's own estimate into the integration, so it doesn't.
+
+**Battery capacity** can now come from a sensor instead of a number you type in. It must
+report the *usable* capacity in Wh/kWh — not the remaining energy. Use:
+
+| Device | Capacity sensor |
+|---|---|
+| Stream (Ultra / Ultra X / AC / AC Pro / Pro) | **Battery capacity** (diagnostic) |
+| Smart Home Panel | **Backup full capacity** (diagnostic) |
+| Smart Home Panel 2 | per battery port: **Full capacity** (diagnostic, disabled by default) |
+| Delta Pro 3 | **Battery design capacity** (diagnostic, disabled by default; the design value, not aged capacity) |
+
+Diagnostic sensors are still selectable; enable the disabled ones first. Other devices
+report capacity in mAh only, which the Energy dashboard can't use — type the kWh in
+instead. Don't pick **Battery energy remaining**: that's the charge left, not the capacity.
+
 ## Stream → dashboard mapping
 
 All energy sensors below are `total_increasing` Wh and **enabled by default**. The
@@ -90,10 +118,19 @@ backwards. (Tell-tale: the auto-filled display name shows the wrong sensor.)
   integration **pauses while the device is offline** rather than guessing across the gap.
 - **Grid sensors measure the Stream's own grid port**, not a whole-house meter, so they
   reflect the device's exchange with the grid and can drift from your utility meter.
-- The legacy **Total charged / Total discharged** sensors (`accuChgEnergy` /
-  `accuDsgEnergy`) are **disabled by default** — those quota fields aren't in the
-  documented schema and aren't reported by current firmware. Use **Battery charge
-  energy** / **Battery discharge energy** instead.
+- **Stream battery energy follows the device's own counters when it reports them.**
+  Newer Stream firmware reports lifetime charged/discharged totals (`accuChgEnergy` /
+  `accuDsgEnergy`, not in the documented schema). While they're present, **Battery
+  charge energy** / **Battery discharge energy** add the counters' increases instead of
+  integrating `Battery power`; without them they integrate power as before. The
+  separate **Total charged / Total discharged** sensors expose the raw counters and stay
+  **disabled by default**, since they'd duplicate the two above.
+- **Passthrough mode:** with the battery set to pass solar straight through to the
+  grid, `Battery power` (`powGetBpCms`) reports the flow *through* the battery as a
+  positive number, not the net charge or discharge. Integrated alone, that counts all of
+  it as charging and almost nothing as discharging (fixed by the counters above). For
+  the same reason, leave the battery's **power** field empty in the Energy dashboard
+  while you use passthrough: no setting makes it show the right direction.
 - **Signed-sensor sign convention may need flipping.** Where battery or grid energy is
   derived from a *single signed* reading — PowerOcean (`bpPwr`, `sysGridPwr`), PowerStream
   (`batInputWatts`), Smart Home Panel II (`gridWatt`) — the charge/discharge or

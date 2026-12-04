@@ -1,6 +1,8 @@
 # EcoFlow IoT for Home Assistant
 
+<!-- ha-marketplace:exclude-start -->
 [![HACS Default](https://img.shields.io/badge/HACS-Default-41BDF5.svg)](https://github.com/hacs/integration)
+<!-- ha-marketplace:exclude-end -->
 
 A clean, production-ready custom integration for EcoFlow devices built on the
 **official EcoFlow Developer API** (the `accessKey`/`secretKey` IoT Open Platform).
@@ -105,6 +107,7 @@ documents it, it can be added; please open an issue then. The prefix details are
 
 ## Installation
 
+<!-- ha-marketplace:exclude-start -->
 ### Option A — Marketplace / HACS (recommended)
 
 [![Open your Home Assistant instance and open this repository inside HACS.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=MichelFR&repository=ha-ecoflow-iot&category=integration)
@@ -132,6 +135,8 @@ EcoFlow IoT is in the HACS default store, so no custom repository is needed.
    `config/custom_components/` directory (so you have
    `config/custom_components/ecoflow_iot/`).
 3. **Restart Home Assistant.**
+
+<!-- ha-marketplace:exclude-end -->
 
 ### Configure
 
@@ -418,6 +423,7 @@ Statistics are never touched by either.
 
 </details>
 
+<!-- ha-marketplace:exclude-start -->
 ## Manual test checklist
 
 1. Add the integration; confirm a device and its entities are created.
@@ -430,6 +436,8 @@ Statistics are never touched by either.
    the new state survives a refresh.
 6. Download diagnostics (device page → ⋮ → *Download diagnostics*) and verify keys are
    redacted.
+
+<!-- ha-marketplace:exclude-end -->
 
 ## Entities per device
 
@@ -452,6 +460,7 @@ remain unchanged. Regenerate the tables with:
 python3 scripts/gen_device_docs.py
 ```
 
+<!-- ha-marketplace:exclude-start -->
 ## Architecture
 
 ```
@@ -483,6 +492,8 @@ No platform code changes. Each device's command style is handled by its
 `resolve_device()` is **SN-prefix-authoritative**: a serial's prefix selects the model;
 quota fields only disambiguate models that share a prefix (e.g. Delta 3 Max vs Max Plus)
 or identify devices with an unknown serial.
+
+<!-- ha-marketplace:exclude-end -->
 
 ## Disclaimer
 
