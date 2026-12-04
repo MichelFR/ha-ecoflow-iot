@@ -97,8 +97,25 @@ def _battery_soc(quota: Mapping[str, Any]) -> float | None:
 
 
 def _battery_full_energy(quota: Mapping[str, Any]) -> Any:
+    """Capacity matching the Battery level sensor (system on the MASTER)."""
     use_bms = _is_slave(quota) or (_cms_empty(quota) and "bmsDesignCap" in quota)
     return quota.get("bmsDesignCap" if use_bms else "cmsBattFullEnergy")
+
+
+def _unit_capacity(quota: Mapping[str, Any]) -> Any:
+    """This unit's own pack; the MASTER's cmsBattFullEnergy is the system total."""
+    return quota.get("bmsDesignCap") or quota.get("cmsBattFullEnergy")
+
+
+def _is_multi_unit_master(quota: Mapping[str, Any]) -> bool:
+    own = quota.get("bmsDesignCap")
+    system = quota.get("cmsBattFullEnergy")
+    return (
+        _role(quota) == "MASTER"
+        and isinstance(own, (int, float))
+        and isinstance(system, (int, float))
+        and system > own
+    )
 
 
 def _rem_time(value: Any) -> Any:
@@ -276,7 +293,7 @@ _BATTERY_SENSORS: tuple[EcoFlowSensorEntityDescription, ...] = (
         state_class=SensorStateClass.MEASUREMENT,
         native_unit_of_measurement=UnitOfEnergy.WATT_HOUR,
         entity_category=EntityCategory.DIAGNOSTIC,
-        quota_value_fn=_battery_full_energy,
+        quota_value_fn=_unit_capacity,
     ),
     EcoFlowSensorEntityDescription(
         key="remain_energy",
@@ -1103,6 +1120,16 @@ def _local_meter_sensors() -> tuple[EcoFlowSensorEntityDescription, ...]:
 
 _LOCAL_METER_SENSORS = _local_meter_sensors()
 
+_SYSTEM_CAPACITY_SENSOR = EcoFlowSensorEntityDescription(
+    key="system_full_energy",
+    mqtt_key="cmsBattFullEnergy",
+    name="System battery capacity",
+    device_class=SensorDeviceClass.ENERGY_STORAGE,
+    state_class=SensorStateClass.MEASUREMENT,
+    native_unit_of_measurement=UnitOfEnergy.WATT_HOUR,
+    entity_category=EntityCategory.DIAGNOSTIC,
+)
+
 # --- Binary sensors ----------------------------------------------------------
 
 # Fields that report a non-zero code when something is wrong. Deliberately
@@ -1566,9 +1593,15 @@ class StreamDevice(EcoFlowDevice):
         # One Number per configured base-load period (discovered from quota).
         if platform == Platform.NUMBER:
             return list(_base_load_numbers(quota))
-        if platform == Platform.SENSOR and _local_meter_bound(quota):
-            return list(_LOCAL_METER_SENSORS)
-        return []
+        if platform != Platform.SENSOR:
+            return []
+        sensors: list[_EcoFlowDescription] = []
+        # Multi-unit systems: the MASTER also carries the whole system's capacity.
+        if _is_multi_unit_master(quota):
+            sensors.append(_SYSTEM_CAPACITY_SENSOR)
+        if _local_meter_bound(quota):
+            sensors.extend(_LOCAL_METER_SENSORS)
+        return sensors
 
 
 class StreamMicroinverterDevice(EcoFlowDevice):

@@ -163,7 +163,16 @@ check("remaining energy disabled by default", SENS["remain_energy"].entity_regis
 MASTER_Q = {"distributedDeviceStatus": "MASTER", "cmsBattSoc": 94.0, "bmsBattSoc": 94.0, "cmsBattFullEnergy": 5760, "bmsDesignCap": 1920}
 SLAVE_Q = {"distributedDeviceStatus": "SLAVE", "cmsBattSoc": 0.0, "bmsBattSoc": 93.0, "cmsBattFullEnergy": 0, "bmsDesignCap": 1920}
 check("master battery = system SoC", raw_value(SENS["cms_batt_soc"], MASTER_Q), 94.0)
-check("master capacity = system capacity", raw_value(SENS["full_energy"], MASTER_Q), 5760)
+# Issue #37: the MASTER's capacity is its own pack; the system total is separate.
+check("master capacity = own pack capacity", raw_value(SENS["full_energy"], MASTER_Q), 1920)
+check("master remaining energy follows system SoC", raw_value(SENS["remain_energy"], MASTER_Q), 5414.4)
+SYS = {d.key: d for d in dev.dynamic_entity_descriptions(Platform.SENSOR, MASTER_Q)}
+check("multi-unit master gets system capacity", raw_value(SYS["system_full_energy"], MASTER_Q), 5760)
+check("slave has no system capacity", [d.key for d in dev.dynamic_entity_descriptions(Platform.SENSOR, SLAVE_Q)], [])
+SINGLE_Q = {"distributedDeviceStatus": "MASTER", "cmsBattFullEnergy": 3840, "bmsDesignCap": 3840}
+check("single unit has no system capacity", [d.key for d in dev.dynamic_entity_descriptions(Platform.SENSOR, SINGLE_Q)], [])
+check("single unit capacity", raw_value(SENS["full_energy"], SINGLE_Q), 3840)
+check("capacity falls back to cms without bms", raw_value(SENS["full_energy"], {"cmsBattFullEnergy": 3840}), 3840)
 check("slave battery = own pack SoC", raw_value(SENS["cms_batt_soc"], SLAVE_Q), 93.0)
 check("slave capacity = own pack capacity", raw_value(SENS["full_energy"], SLAVE_Q), 1920)
 check("slave remaining energy from own pack", raw_value(SENS["remain_energy"], SLAVE_Q), 1785.6)
