@@ -885,10 +885,7 @@ export class EcoFlowEnergyCard extends LitElement {
     return {
       ...r,
       entityId,
-      slot:
-        r.importing && r.fromSplit
-          ? "sensor.load_from_grid"
-          : "sensor.grid_power",
+      slot: "sensor.grid_power",
     };
   }
 

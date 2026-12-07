@@ -512,9 +512,10 @@ export class EcoFlowSpaceCard extends LitElement {
     };
 
     // The auto-bound grid overlay mirrors the House card's grid figure exactly:
-    // "From grid" shows load_from_grid (the home load actually met by the
-    // grid), "To grid" the derived exportToGrid — the grid_power port alone is
-    // the wrong signal for both value and direction (it reads negative
+    // "From grid" is the whole system's grid draw (home load met by the grid
+    // plus grid-supplied battery charge), "To grid" the derived exportToGrid —
+    // the grid_power port alone is the wrong signal for both value and
+    // direction (it reads negative
     // whenever the device merely feeds the home). An explicit entity/template/
     // slot binding keeps the generic path below.
     if (
@@ -542,9 +543,6 @@ export class EcoFlowSpaceCard extends LitElement {
       view.entityId =
         ov.tap_entity ||
         entityId ||
-        (r.importing && r.fromSplit
-          ? this._slotEntity(SLOT_LOAD_FROM_GRID)
-          : null) ||
         this._slotEntity(SLOT_GRID) ||
         this._slotEntity(SLOT_GRID_RAW);
       if (ov.secondary) view.secondary = this._resolveValue(ov.secondary);

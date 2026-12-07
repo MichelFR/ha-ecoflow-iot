@@ -301,7 +301,7 @@ export class EcoFlowHouseCard extends LitElement {
         ? { value: null, importing: false, exporting: false, fromSplit: false }
         : gridReading(s, overridden);
       cols.push({
-        slot: r.importing && r.fromSplit ? "sensor.load_from_grid" : "sensor.grid_power",
+        slot: "sensor.grid_power",
         fallback: "sensor.sys_grid_power",
         onTap: entityId ? () => this._moreInfoId(entityId) : undefined,
         anchor: "col-grid",

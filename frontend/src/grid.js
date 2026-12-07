@@ -9,11 +9,15 @@ import { localize } from "./localize.js";
  * `grid` is import-positive.
  *
  * The default ("app") figure prefers the whole-home split: "From grid" is
- * load_from_grid (the home load actually met by the grid) and "To grid" the
- * derived exportToGrid — the device's own grid port is the wrong signal for
- * both (it reads 0 W / negative while the device merely feeds the home). With
- * grid_source "device" the cards feed loadFrom* as null and the port value is
- * the figure.
+ * everything the system draws from the utility — the home load met by the grid
+ * (gridToHome = load_from_grid) plus the battery charge the grid supplies
+ * (chargeFromGrid) — and "To grid" the derived exportToGrid. That equals the
+ * device's own system grid value (powGetSysGrid = load + battery − solar);
+ * load_from_grid alone dropped the grid charge, so "From grid" just mirrored
+ * "Home" while the battery charged from the grid (#39). The device's own grid
+ * port is the wrong signal for both (it reads 0 W / negative while the device
+ * merely feeds the home). With grid_source "device" the cards feed loadFrom*
+ * as null and the port value is the figure.
  *
  * `overridden` marks a user-configured grid entity/template, which then IS the
  * figure (import-positive) — previously the derived split shadowed such an
@@ -51,7 +55,8 @@ export function gridReading(s, overridden = false) {
     };
   }
   const fromGrid = Number.isFinite(s.loadFromGrid)
-    ? Math.max(0, s.loadFromGrid)
+    ? Math.max(0, s.gridToHome ?? s.loadFromGrid) +
+      Math.max(0, s.chargeFromGrid ?? 0)
     : null;
   const importing =
     fromGrid != null ? fromGrid > ACTIVE_W : grid != null && grid > ACTIVE_W;
