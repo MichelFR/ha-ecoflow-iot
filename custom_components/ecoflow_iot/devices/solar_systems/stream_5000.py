@@ -4,6 +4,13 @@ The open API exposes only a small system-level quota: the energy-flow summary,
 backup reserve, operating mode, feed-in limit switch and AC socket. HTTP returns
 the fields hyphen-flattened (``sysEnergyStreamReport-pvPwr``) while MQTT pushes
 them nested (``{"sysEnergyStreamReport": {"pvPwr": …}}``); both are read here.
+
+Every energy-flow value is for the whole STREAM system, not this unit: in a
+system with other STREAM units the battery level is the system's, and the unit
+has no field for its own. The sensors are named "System …" for that reason and
+carry ``system_*`` translation keys, which the bundled cards treat as aliases of
+the regular Stream keys (and mark as system values). The entity ``key``s stay
+as they were, so unique IDs and history are unchanged.
 """
 
 from __future__ import annotations
@@ -59,10 +66,10 @@ def _clamped(name: str, sign: int):
     return _fn
 
 
-def _power_sensor(key: str, field: str, name: str, translated: bool = True):
+def _power_sensor(key: str, translation_key: str, field: str, name: str):
     return EcoFlowSensorEntityDescription(
         key=key,
-        translation_key=key if translated else None,
+        translation_key=translation_key,
         name=name,
         device_class=SensorDeviceClass.POWER,
         state_class=SensorStateClass.MEASUREMENT,
@@ -75,7 +82,7 @@ def _power_sensor(key: str, field: str, name: str, translated: bool = True):
 def _energy_sensor(key: str, name: str, field: str, sign: int):
     return EcoFlowIntegralSensorEntityDescription(
         key=key,
-        translation_key=key,
+        translation_key=f"system_{key}",
         name=name,
         device_class=SensorDeviceClass.ENERGY,
         state_class=SensorStateClass.TOTAL_INCREASING,
@@ -93,11 +100,12 @@ def _battery_icon(quota: Mapping[str, Any]) -> str | None:
     )
 
 
+# Keys predate the "System" naming; never change them (unique IDs).
 _SENSORS: tuple[EcoFlowSensorEntityDescription, ...] = (
     EcoFlowSensorEntityDescription(
         key="cms_batt_soc",
-        translation_key="cms_batt_soc",
-        name="Battery",
+        translation_key="system_batt_soc",
+        name="System battery",
         device_class=SensorDeviceClass.BATTERY,
         state_class=SensorStateClass.MEASUREMENT,
         native_unit_of_measurement=UnitOfRatio.PERCENTAGE,
@@ -105,17 +113,21 @@ _SENSORS: tuple[EcoFlowSensorEntityDescription, ...] = (
         available_fn=_has(_REPORT, "bpSoc"),
         icon_fn=_battery_icon,
     ),
-    _power_sensor("pv_total", "pvPwr", "Solar power"),
-    _power_sensor("bat_power", "bpPwr", "Battery power"),
-    _power_sensor("sys_load", "loadPwr", "Load power"),
-    _power_sensor("grid_power", "gridPwr", "Grid power"),
-    _power_sensor("on_grid_power", "onGridPwr", "Inverter power", translated=False),
-    _energy_sensor("solar_energy", "Solar energy", "pvPwr", 1),
-    _energy_sensor("grid_import_energy", "Grid import energy", "gridPwr", 1),
-    _energy_sensor("grid_export_energy", "Grid export energy", "gridPwr", -1),
-    _energy_sensor("battery_charge_energy", "Battery charge energy", "bpPwr", 1),
+    _power_sensor("pv_total", "system_pv_power", "pvPwr", "System solar power"),
+    _power_sensor("bat_power", "system_bat_power", "bpPwr", "System battery power"),
+    _power_sensor("sys_load", "system_load_power", "loadPwr", "System load power"),
+    _power_sensor("grid_power", "system_grid_power", "gridPwr", "System grid power"),
+    _power_sensor(
+        "on_grid_power", "system_inverter_power", "onGridPwr", "System inverter power"
+    ),
+    _energy_sensor("solar_energy", "System solar energy", "pvPwr", 1),
+    _energy_sensor("grid_import_energy", "System grid import energy", "gridPwr", 1),
+    _energy_sensor("grid_export_energy", "System grid export energy", "gridPwr", -1),
     _energy_sensor(
-        "battery_discharge_energy", "Battery discharge energy", "bpPwr", -1
+        "battery_charge_energy", "System battery charge energy", "bpPwr", 1
+    ),
+    _energy_sensor(
+        "battery_discharge_energy", "System battery discharge energy", "bpPwr", -1
     ),
 )
 

@@ -13,17 +13,17 @@ Legend: 🔧 = diagnostic entity · 💤 = disabled by default · 🌐 = HTTP-on
 
 | Entity | Device class | Unit | Quota key | Flags |
 |---|---|---|---|---|
-| Battery | battery | % | _computed_ |  |
-| Solar power | power | W | _computed_ |  |
-| Battery power | power | W | _computed_ |  |
-| Load power | power | W | _computed_ |  |
-| Grid power | power | W | _computed_ |  |
-| Inverter power | power | W | _computed_ |  |
-| Solar energy | energy | Wh | _integrated_ |  |
-| Grid import energy | energy | Wh | _integrated_ |  |
-| Grid export energy | energy | Wh | _integrated_ |  |
-| Battery charge energy | energy | Wh | _integrated_ |  |
-| Battery discharge energy | energy | Wh | _integrated_ |  |
+| System battery | battery | % | _computed_ |  |
+| System solar power | power | W | _computed_ |  |
+| System battery power | power | W | _computed_ |  |
+| System load power | power | W | _computed_ |  |
+| System grid power | power | W | _computed_ |  |
+| System inverter power | power | W | _computed_ |  |
+| System solar energy | energy | Wh | _integrated_ |  |
+| System grid import energy | energy | Wh | _integrated_ |  |
+| System grid export energy | energy | Wh | _integrated_ |  |
+| System battery charge energy | energy | Wh | _integrated_ |  |
+| System battery discharge energy | energy | Wh | _integrated_ |  |
 
 ## Switches
 

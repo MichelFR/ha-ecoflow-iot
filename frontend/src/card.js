@@ -15,6 +15,7 @@ import { feedInOffBadge, gridInput, gridReading } from "./grid.js";
 import {
   entityMap,
   relevantStatesChanged,
+  reportsSystemOnly,
   roleEntityIds,
   streamDevices,
   systemRole,
@@ -914,7 +915,9 @@ export class EcoFlowEnergyCard extends LitElement {
         ${this._metric(splitPower(r.value))}${feedInOffBadge(this)}
       </div>
       <div class="stat-sub">
-        ${label}${this._role === "MASTER" ? ` · ${this._t("card.system")}` : ""}
+        ${label}${this._role === "MASTER" || reportsSystemOnly(this._device)
+          ? ` · ${this._t("card.system")}`
+          : ""}
       </div>
     </div>`;
   }

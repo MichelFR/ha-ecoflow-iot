@@ -42,6 +42,29 @@ export const KNOWN_KEYS = {
   switch: ["ac1", "ac2", "ac_socket", "feed_in"],
 };
 
+/* Devices that only report whole-system values (STREAM 5000: its API has no
+ * per-unit battery or power) carry "system_*" translation_keys instead of the
+ * regular Stream ones. They fill the same card slots; reportsSystemOnly() lets
+ * the cards label them as system values. */
+const SYSTEM_ALIASES = {
+  system_batt_soc: "cms_batt_soc",
+  system_bat_power: "bat_power",
+  system_pv_power: "pv_total",
+  system_grid_power: "grid_power",
+  system_load_power: "sys_load",
+  system_solar_energy: "solar_energy",
+};
+
+function slotKey(translationKey) {
+  return SYSTEM_ALIASES[translationKey] || translationKey;
+}
+
+export function reportsSystemOnly(device) {
+  return Boolean(
+    device?.ents.some((e) => e.translation_key in SYSTEM_ALIASES)
+  );
+}
+
 export function ecoflowEntities(hass) {
   return Object.values(hass.entities || {}).filter(
     (e) => e.platform === PLATFORM
@@ -49,7 +72,7 @@ export function ecoflowEntities(hass) {
 }
 
 export function keyOf(ent) {
-  if (ent.translation_key) return ent.translation_key;
+  if (ent.translation_key) return slotKey(ent.translation_key);
   const obj = ent.entity_id.split(".")[1];
   const idx = obj.lastIndexOf("_");
   return idx >= 0 ? obj.slice(idx + 1) : obj;
@@ -146,7 +169,7 @@ export function entityMap(hass, ents) {
   const map = {};
   for (const ent of ents) {
     const [domain] = ent.entity_id.split(".");
-    const tk = ent.translation_key;
+    const tk = ent.translation_key && slotKey(ent.translation_key);
     if (tk && (KNOWN_KEYS[domain] || []).includes(tk)) {
       map[`${domain}.${tk}`] = ent.entity_id;
     }
