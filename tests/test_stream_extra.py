@@ -178,6 +178,31 @@ check("slave capacity = own pack capacity", raw_value(SENS["full_energy"], SLAVE
 check("slave remaining energy from own pack", raw_value(SENS["remain_energy"], SLAVE_Q), 1785.6)
 check("single unit battery unchanged", raw_value(SENS["cms_batt_soc"], {"cmsBattSoc": 61.0}), 61.0)
 
+# Issue #36: the main unit's powGetPvSum covers the whole system and sometimes
+# carries grid-charge / battery power. It is checked against every unit's strings.
+from ecoflow_iot.devices.solar_systems.stream import StreamMicroinverterDevice  # noqa: E402
+
+GROUP = 1711538177
+MAIN_Q = {"systemGroupId": GROUP, "powGetPv": 40.0, "powGetPv2": 30.0, "powGetPv3": 0.0, "powGetPv4": 0.0}
+PANELS_Q = {"systemGroupId": GROUP, "powGetPv": 100.0, "powGetPv2": 60.0, "powGetPv3": 0.0, "powGetPv4": 0.0}
+NO_PANELS_Q = {"systemGroupId": GROUP, "powGetPv": 0.0, "powGetPv2": 0.0}
+peers = [(StreamDevice("BK11"), PANELS_Q), (StreamDevice("BK31"), NO_PANELS_Q)]
+check("system strings sum every unit", dev.system_values(MAIN_Q, peers), {"_systemPvStringPower": 230.0})
+check("other system excluded", dev.system_values(MAIN_Q, [(StreamDevice("X"), {**PANELS_Q, "systemGroupId": 7})]), {"_systemPvStringPower": 70.0})
+check("missing group id still links", dev.system_values({k: v for k, v in MAIN_Q.items() if k != "systemGroupId"}, peers), {"_systemPvStringPower": 230.0})
+check("microinverter not part of the system", dev.system_values(MAIN_Q, [(StreamMicroinverterDevice("BK99"), PANELS_Q)]), {"_systemPvStringPower": 70.0})
+check("unit without string keys -> no check", dev.system_values(MAIN_Q, [(StreamDevice("BK31"), {"systemGroupId": GROUP, "powGetPvSum": 0.0})]), {"_systemPvStringPower": None})
+
+PV = SENS["pv_total"]
+SOLAR_E = {d.key: d for d in dev.entity_descriptions(Platform.SENSOR)}["solar_energy"]
+check("genuine solar kept", raw_value(PV, {"powGetPvSum": 238.0, "_systemPvStringPower": 241.4}), 238.0)
+check("genuine solar slightly above strings kept", raw_value(PV, {"powGetPvSum": 260.0, "_systemPvStringPower": 230.0}), 260.0)
+check("day grid charge reported as solar -> strings", raw_value(PV, {"powGetPvSum": 2409.05, "powGetBpCms": 2409.05, "powGetSysGrid": 0.0, "_systemPvStringPower": 251.9}), 251.9)
+check("night battery reported as solar -> 0", raw_value(PV, {"powGetPvSum": 30.0, "powGetBpCms": 0.0, "_systemPvStringPower": 0.0}), 0.0)
+check("solar energy uses the same filter", SOLAR_E.power_fn({"powGetPvSum": 2409.0, "_systemPvStringPower": 251.9}), 251.9)
+check("no system strings -> unfiltered", raw_value(PV, {"powGetPvSum": 2409.0}), 2409.0)
+check("negative solar clamps to 0", raw_value(PV, {"powGetPvSum": -3.0}), 0.0)
+
 check("time to full real value", raw_value(SENS["chg_rem_time"], {"cmsChgRemTime": 136}), 136)
 check("time to full 5939 -> unknown", raw_value(SENS["chg_rem_time"], {"cmsChgRemTime": 5939}), None)
 check("time to empty 5938 -> unknown", raw_value(SENS["dsg_rem_time"], {"cmsDsgRemTime": 5938}), None)

@@ -8,7 +8,7 @@ Stream Microinverter (grid + PV only, no battery/relays) and the Smart Meter
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from typing import Any
 
 from homeassistant.components.binary_sensor import BinarySensorDeviceClass
@@ -678,7 +678,8 @@ _PV_SENSORS: tuple[EcoFlowSensorEntityDescription, ...] = (
         device_class=SensorDeviceClass.POWER,
         state_class=SensorStateClass.MEASUREMENT,
         native_unit_of_measurement=UnitOfPower.WATT,
-        value_fn=_round2,
+        quota_value_fn=lambda q: _round2(_solar_power(q)),
+        available_fn=lambda q: "powGetPvSum" in q,
     ),
 )
 
@@ -698,9 +699,53 @@ _PV_SENSORS: tuple[EcoFlowSensorEntityDescription, ...] = (
 # clamping each leg non-negative so its running total only ever increases.
 
 
+# Issue #36: the system's main unit sometimes reports grid-charge or battery
+# power as solar (powGetPvSum) for a few seconds, with powGetSysGrid at 0. Its
+# powGetPvSum covers the whole system, so it is checked against the per-string
+# power of every unit in the system. Real readings stay within ~30 W of that
+# sum (traces from a 3-unit system); bad ones are kW-sized by day and ~30 W at
+# night, while every string reads 0.
+_SYSTEM_PV_KEY = "_systemPvStringPower"
+_PV_STRING_KEYS = ("powGetPv", "powGetPv2", "powGetPv3", "powGetPv4")
+_PV_SUM_RATIO = 1.2
+_PV_SUM_MARGIN = 20.0
+
+
+def _string_power(quota: Mapping[str, Any]) -> float:
+    total = 0.0
+    for key in _PV_STRING_KEYS:
+        value = quota.get(key)
+        if isinstance(value, (int, float)) and value > 0:
+            total += float(value)
+    return total
+
+
+def _system_pv_string_power(
+    quota: Mapping[str, Any], peers: list[Mapping[str, Any]]
+) -> float | None:
+    """Per-string solar of all units in this unit's system, or None if unknown."""
+    group = quota.get("systemGroupId")
+    units = [quota]
+    for peer in peers:
+        peer_group = peer.get("systemGroupId")
+        if group is None or peer_group is None or peer_group == group:
+            units.append(peer)
+    # A unit that never reported its strings would make the total too low and
+    # cut real solar, so only check when every unit has them.
+    if not all(any(key in unit for key in _PV_STRING_KEYS) for unit in units):
+        return None
+    return round(sum(_string_power(unit) for unit in units), 1)
+
+
 def _solar_power(quota: Mapping[str, Any]) -> float | None:
     value = quota.get("powGetPvSum")
-    return max(float(value), 0.0) if value is not None else None
+    if value is None:
+        return None
+    solar = max(float(value), 0.0)
+    strings = quota.get(_SYSTEM_PV_KEY)
+    if isinstance(strings, (int, float)) and solar > strings * _PV_SUM_RATIO + _PV_SUM_MARGIN:
+        return float(strings)
+    return solar
 
 
 def _battery_charge_power(quota: Mapping[str, Any]) -> float | None:
@@ -1545,6 +1590,15 @@ class StreamDevice(EcoFlowDevice):
     def firmware_version(self, quota: Mapping[str, Any]) -> str | None:
         """Main and IoT-module firmware, e.g. ``2.1.0.81 (IoT 1.0.2.22)``."""
         return _stream_firmware(quota)
+
+    def system_values(
+        self,
+        quota: Mapping[str, Any],
+        others: Sequence[tuple[EcoFlowDevice, Mapping[str, Any]]],
+    ) -> dict[str, Any]:
+        """Per-string solar of the whole system, to check powGetPvSum against."""
+        peers = [q for device, q in others if isinstance(device, StreamDevice)]
+        return {_SYSTEM_PV_KEY: _system_pv_string_power(quota, peers)}
 
     def build_command(self, command: dict[str, Any]) -> dict[str, Any]:
         """Wrap the control params in the Stream routing envelope."""

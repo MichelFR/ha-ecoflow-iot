@@ -112,6 +112,10 @@ The platform files (`sensor.py`, …) are generic and need **no changes** for a 
   steps, contributor sections) in `<!-- ha-marketplace:exclude-start -->` /
   `<!-- ha-marketplace:exclude-end -->`. `manifest.json` `connectivity` is `["cloud"]`
   (EcoFlow's MQTT broker is their cloud, not a user broker, so not `mqtt`).
+- Values that need the account's *other* devices (e.g. checking a Stream system's
+  `powGetPvSum` against every unit's per-string power) go in
+  `EcoFlowDevice.system_values(quota, others)`. The coordinator calls it after every
+  update and merges the result into the device's quota; use `_`-prefixed keys.
 - Multi-module devices whose quota is nested per module (Power Kits:
   `{module: {moduleSn: {...}}}`) must read each field from its own module — see
   `_module_view` / `_scoped` in `power_kits.py`; shared field names are common.

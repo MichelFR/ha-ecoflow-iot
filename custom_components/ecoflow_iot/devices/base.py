@@ -7,7 +7,7 @@ subclass (e.g. :mod:`stream`); the platform files stay generic.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from enum import Enum
 from typing import Any
@@ -239,6 +239,21 @@ class EcoFlowDevice:
         setup time.
         """
         return []
+
+    def system_values(
+        self,
+        quota: Mapping[str, Any],
+        others: Sequence[tuple[EcoFlowDevice, Mapping[str, Any]]],
+    ) -> dict[str, Any]:
+        """Derived quota values that need the account's other devices.
+
+        Called by the coordinator after every update with the other devices and
+        their quotas; the result is merged into this device's quota. Use it for
+        multi-unit systems where one unit's value can only be checked against
+        its peers. Keys should start with ``_`` so they never clash with fields
+        the device reports. Return a key with ``None`` to clear it.
+        """
+        return {}
 
     def has_http_only_entities(self) -> bool:
         """Whether any entity on any platform is marked ``http_only``.

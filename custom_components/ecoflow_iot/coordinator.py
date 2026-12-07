@@ -230,6 +230,7 @@ class EcoFlowCoordinator(DataUpdateCoordinator[dict[str, DeviceState]]):
                 states[sn] = state
 
         self.data = states
+        self._link_systems()
         self._http_only_sns = {
             sn for sn, dev in self.devices.items() if dev.has_http_only_entities()
         }
@@ -404,6 +405,7 @@ class EcoFlowCoordinator(DataUpdateCoordinator[dict[str, DeviceState]]):
             self._sync_firmware(sn)
 
         await self._async_refresh_http_only(exclude=stale_sns | resync_sns)
+        self._link_systems()
         return self.data
 
     async def _async_refresh_http_only(self, *, exclude: set[str] | None = None) -> None:
@@ -476,7 +478,31 @@ class EcoFlowCoordinator(DataUpdateCoordinator[dict[str, DeviceState]]):
         if full:
             state.last_full_ts = state.last_mqtt_ts
         self._sync_firmware(sn)
+        self._link_systems()
         self._push_update(sn)
+
+    def _link_systems(self) -> None:
+        """Merge values that depend on the account's other devices.
+
+        A unit of a multi-unit system can only check some of its readings
+        against its peers (see ``EcoFlowDevice.system_values``), so each device
+        gets every other device's quota after any update.
+        """
+        if not self.data:
+            return
+        pairs = [
+            (sn, device, self.data[sn])
+            for sn, device in self.devices.items()
+            if sn in self.data
+        ]
+        for sn, device, state in pairs:
+            others = [(d, s.quota) for other_sn, d, s in pairs if other_sn != sn]
+            values = device.system_values(state.quota, others)
+            for key, value in values.items():
+                if value is None:
+                    state.quota.pop(key, None)
+                else:
+                    state.quota[key] = value
 
     def _trace(self, sn: str, source: str, values: dict[str, Any]) -> None:
         """Log the device's traced keys exactly as received, if tracing is on."""

@@ -142,6 +142,16 @@ class FakeHttp:
         return {"polled": sn}
 
 
+class FakeDevice:
+    """Minimal device: no firmware, no cross-device values."""
+
+    def firmware_version(self, quota):
+        return None
+
+    def system_values(self, quota, others):
+        return {}
+
+
 def make_coordinator(now: float = 1000.0) -> EcoFlowCoordinator:
     coord = EcoFlowCoordinator.__new__(EcoFlowCoordinator)
     coord._mqtt = FakeMqtt()
@@ -151,7 +161,7 @@ def make_coordinator(now: float = 1000.0) -> EcoFlowCoordinator:
     coord._stale_ticks = 0
     coord._watchdog_warned = False
     coord._restart_lock = asyncio.Lock()
-    coord.devices = {"fresh": object(), "stale": object(), "never": object()}
+    coord.devices = {sn: FakeDevice() for sn in ("fresh", "stale", "never")}
     coord.parent_device_ids = {}
     coord._registry_firmware = {}
     coord.data = {
@@ -358,7 +368,7 @@ class FakeDeviceRegistry:
         self.updates.append((device_id, changes))
 
 
-class FirmwareDevice:
+class FirmwareDevice(FakeDevice):
     def firmware_version(self, quota):
         return quota.get("fw")
 
@@ -397,3 +407,28 @@ def test_firmware_unknown_does_not_touch_registry(monkeypatch):
     coord._handle_quota("stale", {"fw": "1.0"})  # no registered parent
 
     assert registry.updates == []
+
+
+class PeerSumDevice(FakeDevice):
+    """Stores the sum of its peers' ``n`` keys, or clears it when none."""
+
+    def system_values(self, quota, others):
+        total = sum(q.get("n", 0) for _, q in others)
+        return {"_peers": total or None}
+
+
+def test_link_systems_merges_peer_values_and_clears_none(monkeypatch):
+    monkeypatch.setattr(coordinator_module.time, "time", lambda: 1000.0)
+    coord = make_coordinator()
+    coord.hass = None
+    coord.devices["fresh"] = PeerSumDevice()
+    coord.data["stale"].quota["n"] = 2
+    coord.data["never"].quota["n"] = 3
+
+    coord._handle_quota("stale", {"n": 4})  # any update relinks every device
+    assert coord.data["fresh"].quota["_peers"] == 7
+
+    coord.data["stale"].quota["n"] = 0
+    coord.data["never"].quota["n"] = 0
+    coord._link_systems()
+    assert "_peers" not in coord.data["fresh"].quota
