@@ -86,7 +86,7 @@ Legend: 🔧 = diagnostic entity · 💤 = disabled by default · 🌐 = HTTP-on
 | Charging power | main | W | 500–7200 (step 100) | `chargeWattPower` |  |
 | Charging limit | main | % | 80–100 (step 1) | `foceChargeHight` |  |
 | Generator max output | main | W | 3000–12000 (step 1000) | `oilMaxOutputWatt` |  |
-| Home max current | main | A | 6–10 (step 0.1) | `masterCur` |  |
+| Home max current | main | A | 60–100 (step 10) | `masterCur` |  |
 | Max current | Circuit 1 | A | 10–60 (step 5) | `loadIncreInfo.hall1IncreInfo.ch1Info.setAmp` | 💤 |
 | Max current | Circuit 2 | A | 10–60 (step 5) | `loadIncreInfo.hall1IncreInfo.ch2Info.setAmp` | 💤 |
 | Max current | Circuit 3 | A | 10–60 (step 5) | `loadIncreInfo.hall1IncreInfo.ch3Info.setAmp` | 💤 |

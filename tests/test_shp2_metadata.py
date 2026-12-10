@@ -197,7 +197,24 @@ def test_all_per_circuit_entities_share_metadata_attributes() -> None:
         assert attributes["circuit_numbers"] == [6, 8]
 
 
+def test_home_max_current_is_whole_amps() -> None:
+    """Issue #40: masterCur is in amps (60-100); a 100 A panel reports 100."""
+    from ecoflow_iot.devices.whole_home_backup.smart_home_panel_ii import (
+        SmartHomePanel2Device,
+    )
+    from homeassistant.const import Platform
+
+    dev = SmartHomePanel2Device("HD31TEST")
+    sensor = next(d for d in dev.entity_descriptions(Platform.SENSOR) if d.key == "master_cur")
+    assert sensor.value_fn is None
+    number = next(d for d in dev.entity_descriptions(Platform.NUMBER) if d.key == "master_cur_set")
+    assert (number.native_min_value, number.native_max_value, number.native_step) == (60, 100, 10)
+    assert number.command_fn(100, {}) == {"masterCur": 100}
+    assert number.command_fn(80.0, {}) == {"masterCur": 80}
+
+
 def run_tests() -> None:
+    test_home_max_current_is_whole_amps()
     test_split_phase_pair_uses_first_custom_label_from_either_leg()
     test_default_names_fall_back_to_lower_circuit_number()
     test_prefixed_metadata_and_unprefixed_power_match_diagnostic_shape()

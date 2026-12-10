@@ -40,7 +40,6 @@ from ..base import (
 )
 from ..energy import consumption_energy, grid_import_export_signed
 from ..helpers import (
-    deci as _scale_10,
     quota_get,
     round2 as _round2,
 )
@@ -161,7 +160,6 @@ _SYSTEM_SENSORS: tuple[EcoFlowSensorEntityDescription, ...] = (
         state_class=SensorStateClass.MEASUREMENT,
         native_unit_of_measurement=UnitOfElectricCurrent.AMPERE,
         entity_category=EntityCategory.DIAGNOSTIC,
-        value_fn=_scale_10,
     ),
     EcoFlowSensorEntityDescription(
         key="oil_max_output_watt",
@@ -491,13 +489,13 @@ _SYSTEM_NUMBERS: tuple[EcoFlowNumberEntityDescription, ...] = (
         name="Home max current",
         device_class=NumberDeviceClass.CURRENT,
         native_unit_of_measurement=UnitOfElectricCurrent.AMPERE,
-        # Stored as 10x; range 60-100 (raw) → 6-10 A
-        native_min_value=6,
-        native_max_value=10,
-        native_step=0.1,
+        # Whole amps, 60-100 in steps of 10 (spec: "(60-100) 10x"; a 100 A
+        # panel reports masterCur 100, issue #40).
+        native_min_value=60,
+        native_max_value=100,
+        native_step=10,
         mode=NumberMode.BOX,
-        # Send as 10x integer
-        command_fn=lambda value, _q: {"masterCur": int(round(float(value) * 10))},
+        command_fn=lambda value, _q: {"masterCur": int(round(float(value)))},
     ),
 )
 
