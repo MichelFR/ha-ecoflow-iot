@@ -187,21 +187,50 @@ MAIN_Q = {"systemGroupId": GROUP, "powGetPv": 40.0, "powGetPv2": 30.0, "powGetPv
 PANELS_Q = {"systemGroupId": GROUP, "powGetPv": 100.0, "powGetPv2": 60.0, "powGetPv3": 0.0, "powGetPv4": 0.0}
 NO_PANELS_Q = {"systemGroupId": GROUP, "powGetPv": 0.0, "powGetPv2": 0.0}
 peers = [(StreamDevice("BK11"), PANELS_Q), (StreamDevice("BK31"), NO_PANELS_Q)]
-check("system strings sum every unit", dev.system_values(MAIN_Q, peers), {"_systemPvStringPower": 230.0})
-check("other system excluded", dev.system_values(MAIN_Q, [(StreamDevice("X"), {**PANELS_Q, "systemGroupId": 7})]), {"_systemPvStringPower": 70.0})
-check("missing group id still links", dev.system_values({k: v for k, v in MAIN_Q.items() if k != "systemGroupId"}, peers), {"_systemPvStringPower": 230.0})
-check("microinverter not part of the system", dev.system_values(MAIN_Q, [(StreamMicroinverterDevice("BK99"), PANELS_Q)]), {"_systemPvStringPower": 70.0})
-check("unit without string keys -> no check", dev.system_values(MAIN_Q, [(StreamDevice("BK31"), {"systemGroupId": GROUP, "powGetPvSum": 0.0})]), {"_systemPvStringPower": None})
+S = "_systemPvStringPower"
+SS = "_systemSolarPower"
+
+
+def sysv(q, ps):
+    return dev.system_values(q, ps)
+
+
+check("system strings sum every unit", sysv(MAIN_Q, peers)[S], 230.0)
+check("other system excluded", sysv(MAIN_Q, [(StreamDevice("X"), {**PANELS_Q, "systemGroupId": 7})]), {S: 70.0, SS: None})
+check("missing group id still links", sysv({k: v for k, v in MAIN_Q.items() if k != "systemGroupId"}, peers)[S], 230.0)
+check("microinverter not part of the system", sysv(MAIN_Q, [(StreamMicroinverterDevice("BK99"), PANELS_Q)])[S], 70.0)
+check("unit without string keys -> no check", sysv(MAIN_Q, [(StreamDevice("BK31"), {"systemGroupId": GROUP, "powGetPvSum": 0.0})])[S], None)
+
+# Issue #41: powGetPvSum is the whole system's solar and sits on one unit (not
+# necessarily the MASTER); the others report 0. Trace from the reporter's
+# 3-unit system: BK61 sum=233 own=75, BK11 sum=0 own=161, BK31 none.
+check("system solar = the unit carrying the sum", sysv({**MAIN_Q, "powGetPvSum": 0.0}, [(StreamDevice("BK11"), {**PANELS_Q, "powGetPvSum": 233.0}), (StreamDevice("BK31"), {**NO_PANELS_Q, "powGetPvSum": 0.0})])[SS], 233.0)
+check("system solar checked against all strings", sysv({**MAIN_Q, "powGetPvSum": 2409.0}, [(StreamDevice("BK11"), {**PANELS_Q, "powGetPvSum": 0.0}), (StreamDevice("BK31"), {**NO_PANELS_Q, "powGetPvSum": 0.0})])[SS], 230.0)
+check("single unit has no system solar", sysv({**MAIN_Q, "powGetPvSum": 70.0}, [])[SS], None)
 
 PV = SENS["pv_total"]
 SOLAR_E = {d.key: d for d in dev.entity_descriptions(Platform.SENSOR)}["solar_energy"]
-check("genuine solar kept", raw_value(PV, {"powGetPvSum": 238.0, "_systemPvStringPower": 241.4}), 238.0)
-check("genuine solar slightly above strings kept", raw_value(PV, {"powGetPvSum": 260.0, "_systemPvStringPower": 230.0}), 260.0)
-check("day grid charge reported as solar -> strings", raw_value(PV, {"powGetPvSum": 2409.05, "powGetBpCms": 2409.05, "powGetSysGrid": 0.0, "_systemPvStringPower": 251.9}), 251.9)
-check("night battery reported as solar -> 0", raw_value(PV, {"powGetPvSum": 30.0, "powGetBpCms": 0.0, "_systemPvStringPower": 0.0}), 0.0)
-check("solar energy uses the same filter", SOLAR_E.power_fn({"powGetPvSum": 2409.0, "_systemPvStringPower": 251.9}), 251.9)
-check("no system strings -> unfiltered", raw_value(PV, {"powGetPvSum": 2409.0}), 2409.0)
-check("negative solar clamps to 0", raw_value(PV, {"powGetPvSum": -3.0}), 0.0)
+check("unit solar = own strings, not the system sum", raw_value(PV, {**PANELS_Q, "powGetPvSum": 0.0}), 160.0)
+check("unit carrying the system sum shows only its strings", raw_value(PV, {**MAIN_Q, "powGetPvSum": 233.0}), 70.0)
+check("unit solar ignores phantom sum", raw_value(PV, {**NO_PANELS_Q, "powGetPvSum": 2409.0}), 0.0)
+check("negative string clamps to 0", raw_value(PV, {"powGetPv": -3.0, "powGetPv2": 5.0}), 5.0)
+check("solar energy integrates own strings", SOLAR_E.power_fn({**PANELS_Q, "powGetPvSum": 0.0}), 160.0)
+check("solar available with strings only", available(PV, {"powGetPv": 1.0}), True)
+check("solar unavailable without data", available(PV, {}), False)
+# Fallback without per-string fields keeps the #36 check.
+check("no strings: genuine sum kept", raw_value(PV, {"powGetPvSum": 238.0, S: 241.4}), 238.0)
+check("no strings: sum slightly above strings kept", raw_value(PV, {"powGetPvSum": 260.0, S: 230.0}), 260.0)
+check("no strings: grid charge as solar -> strings", raw_value(PV, {"powGetPvSum": 2409.05, S: 251.9}), 251.9)
+check("no strings: unfiltered without system", raw_value(PV, {"powGetPvSum": 2409.0}), 2409.0)
+check("no strings: negative sum clamps to 0", raw_value(PV, {"powGetPvSum": -3.0}), 0.0)
+
+MASTER_SYS_Q = {"distributedDeviceStatus": "MASTER", SS: 233.0}
+SYS_SOLAR = {d.key: d for d in dev.dynamic_entity_descriptions(Platform.SENSOR, MASTER_SYS_Q)}
+check("master gets system solar sensors", sorted(k for k in SYS_SOLAR if k.startswith("system_solar")), ["system_solar_energy", "system_solar_power"])
+check("system solar power value", raw_value(SYS_SOLAR["system_solar_power"], MASTER_SYS_Q), 233.0)
+check("system solar energy integrates system value", SYS_SOLAR["system_solar_energy"].power_fn(MASTER_SYS_Q), 233.0)
+check("slave has no system solar", [d.key for d in dev.dynamic_entity_descriptions(Platform.SENSOR, {"distributedDeviceStatus": "SLAVE", SS: 233.0})], [])
+check("single-unit master has no system solar", [d.key for d in dev.dynamic_entity_descriptions(Platform.SENSOR, {"distributedDeviceStatus": "MASTER", SS: None})], [])
 
 check("time to full real value", raw_value(SENS["chg_rem_time"], {"cmsChgRemTime": 136}), 136)
 check("time to full 5939 -> unknown", raw_value(SENS["chg_rem_time"], {"cmsChgRemTime": 5939}), None)

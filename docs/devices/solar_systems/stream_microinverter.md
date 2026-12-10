@@ -26,7 +26,7 @@ Legend: 🔧 = diagnostic entity · 💤 = disabled by default · 🌐 = HTTP-on
 | Meter phase B power | power | W | `cloudMetter.phaseBPower` | 💤 ⚠️ |
 | Meter phase C power | power | W | `cloudMetter.phaseCPower` | 💤 ⚠️ |
 | Grid code | — | — | `gridCodeSelection` | 🔧 💤 ⚠️ |
-| Solar power | power | W | `powGetPvSum` |  |
+| Solar power | power | W | _computed_ |  |
 | Solar string 1 power | power | W | _computed_ |  |
 | Solar string 1 voltage | voltage | V | `plugInInfoPvVol` | 🔧 💤 |
 | Solar string 1 current | current | A | `plugInInfoPvAmp` | 🔧 💤 |

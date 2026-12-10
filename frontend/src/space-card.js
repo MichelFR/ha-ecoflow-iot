@@ -15,7 +15,7 @@
 
 import { LitElement, html } from "lit";
 import { SPACE_CARD_TYPE } from "./const.js";
-import { entityMap, followMaster, relevantStatesChanged, streamDevices } from "./entities.js";
+import { followMaster, relevantStatesChanged, streamDevices, systemEntityMap } from "./entities.js";
 import { isEntityId, isTemplate, numState, splitKWh, splitPower } from "./format.js";
 import { fetchEnergyTotals } from "./energy.js";
 import { openSolarDialog, renderSolarDialog } from "./views/solar-dialog.js";
@@ -825,7 +825,7 @@ export class EcoFlowSpaceCard extends LitElement {
   render() {
     if (!this.hass) return html``;
     const device = this._device;
-    this._map = device ? entityMap(this.hass, device.ents) : {};
+    this._map = device ? systemEntityMap(this.hass, device.ents) : {};
     const tabs = this._tabs();
     const showRail = this._config.show_rail ?? true;
     const active = this._activeTab();

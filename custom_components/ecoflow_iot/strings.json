@@ -115,6 +115,8 @@
       "max_cell_temp": { "name": "Battery max cell temperature" },
       "min_cell_temp": { "name": "Battery min cell temperature" },
       "sys_load": { "name": "Load power" },
+      "sys_pv_total": { "name": "System solar power" },
+      "sys_solar_energy": { "name": "System solar energy" },
       "system_batt_soc": { "name": "System battery" },
       "system_pv_power": { "name": "System solar power" },
       "system_bat_power": { "name": "System battery power" },

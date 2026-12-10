@@ -21,6 +21,10 @@ export const KNOWN_KEYS = {
     "load_from_grid",
     "load_from_bat",
     "solar_energy",
+    // Multi-unit MASTER only: the whole system's solar (pv_total and
+    // solar_energy are the unit's own strings).
+    "sys_pv_total",
+    "sys_solar_energy",
     "pv1_power",
     "pv2_power",
     "pv3_power",
@@ -188,5 +192,20 @@ export function entityMap(hass, ents) {
     }
   }
   entityMapCache.set(ents, map);
+  return map;
+}
+
+/* entityMap for cards that show the whole system (house / space): the solar
+ * slots read the MASTER's system-solar sensors when it has them. */
+const systemMapCache = new WeakMap();
+export function systemEntityMap(hass, ents) {
+  const cached = systemMapCache.get(ents);
+  if (cached) return cached;
+  const map = { ...entityMap(hass, ents) };
+  if (map["sensor.sys_pv_total"]) map["sensor.pv_total"] = map["sensor.sys_pv_total"];
+  if (map["sensor.sys_solar_energy"]) {
+    map["sensor.solar_energy"] = map["sensor.sys_solar_energy"];
+  }
+  systemMapCache.set(ents, map);
   return map;
 }

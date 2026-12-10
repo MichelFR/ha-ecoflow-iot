@@ -17,7 +17,7 @@
 
 import { LitElement, html } from "lit";
 import { HOUSE_CARD_TYPE } from "./const.js";
-import { entityMap, followMaster, relevantStatesChanged, streamDevices } from "./entities.js";
+import { followMaster, relevantStatesChanged, streamDevices, systemEntityMap } from "./entities.js";
 import { fmtPower, isEntityId, isTemplate, numState, splitPower } from "./format.js";
 import { ensureHaComponents } from "./ha-components.js";
 import { localize } from "./localize.js";
@@ -230,7 +230,7 @@ export class EcoFlowHouseCard extends LitElement {
     // see _flowStates) so the card can be previewed — just without any live
     // values, plus a banner that it isn't set up yet.
     const notSetup = !device;
-    this._map = device ? entityMap(this.hass, device.ents) : {};
+    this._map = device ? systemEntityMap(this.hass, device.ents) : {};
 
     const title = this._config.title && !isTemplate(this._config.title) ? this._config.title : "";
     const showBattery = this._show("show_battery");

@@ -672,14 +672,13 @@ _GRID_SENSORS: tuple[EcoFlowSensorEntityDescription, ...] = (
 _PV_SENSORS: tuple[EcoFlowSensorEntityDescription, ...] = (
     EcoFlowSensorEntityDescription(
         key="pv_total",
-        mqtt_key="powGetPvSum",
         translation_key="pv_total",
         name="Solar power",
         device_class=SensorDeviceClass.POWER,
         state_class=SensorStateClass.MEASUREMENT,
         native_unit_of_measurement=UnitOfPower.WATT,
         quota_value_fn=lambda q: _round2(_solar_power(q)),
-        available_fn=lambda q: "powGetPvSum" in q,
+        available_fn=lambda q: _has_solar(q),
     ),
 )
 
@@ -699,13 +698,18 @@ _PV_SENSORS: tuple[EcoFlowSensorEntityDescription, ...] = (
 # clamping each leg non-negative so its running total only ever increases.
 
 
-# Issue #36: the system's main unit sometimes reports grid-charge or battery
-# power as solar (powGetPvSum) for a few seconds, with powGetSysGrid at 0. Its
-# powGetPvSum covers the whole system, so it is checked against the per-string
-# power of every unit in the system. Real readings stay within ~30 W of that
-# sum (traces from a 3-unit system); bad ones are kW-sized by day and ~30 W at
-# night, while every string reads 0.
+# Issue #41: in a multi-unit system powGetPvSum is the whole system's solar,
+# and it lands on one unit (which one moves with the roles) while the others
+# report 0. A unit's own solar is therefore the sum of its own strings; the
+# system total gets its own sensors on the MASTER.
+#
+# Issue #36: that powGetPvSum sometimes carries grid-charge or battery power
+# for a few seconds, with powGetSysGrid at 0, so it is checked against the
+# per-string power of every unit in the system. Real readings stay within
+# ~30 W of that sum (traces from a 3-unit system); bad ones are kW-sized by day
+# and ~30 W at night, while every string reads 0.
 _SYSTEM_PV_KEY = "_systemPvStringPower"
+_SYSTEM_SOLAR_KEY = "_systemSolarPower"
 _PV_STRING_KEYS = ("powGetPv", "powGetPv2", "powGetPv3", "powGetPv4")
 _PV_SUM_RATIO = 1.2
 _PV_SUM_MARGIN = 20.0
@@ -720,16 +724,28 @@ def _string_power(quota: Mapping[str, Any]) -> float:
     return total
 
 
-def _system_pv_string_power(
+def _has_strings(quota: Mapping[str, Any]) -> bool:
+    return any(key in quota for key in _PV_STRING_KEYS)
+
+
+def _system_units(
     quota: Mapping[str, Any], peers: list[Mapping[str, Any]]
-) -> float | None:
-    """Per-string solar of all units in this unit's system, or None if unknown."""
+) -> list[Mapping[str, Any]]:
+    """This unit plus the peers in the same system."""
     group = quota.get("systemGroupId")
     units = [quota]
     for peer in peers:
         peer_group = peer.get("systemGroupId")
         if group is None or peer_group is None or peer_group == group:
             units.append(peer)
+    return units
+
+
+def _system_pv_string_power(
+    quota: Mapping[str, Any], peers: list[Mapping[str, Any]]
+) -> float | None:
+    """Per-string solar of all units in this unit's system, or None if unknown."""
+    units = _system_units(quota, peers)
     # A unit that never reported its strings would make the total too low and
     # cut real solar, so only check when every unit has them.
     if not all(any(key in unit for key in _PV_STRING_KEYS) for unit in units):
@@ -737,15 +753,48 @@ def _system_pv_string_power(
     return round(sum(_string_power(unit) for unit in units), 1)
 
 
-def _solar_power(quota: Mapping[str, Any]) -> float | None:
-    value = quota.get("powGetPvSum")
-    if value is None:
+def _checked_pv_sum(value: Any, strings: Any) -> float | None:
+    """powGetPvSum clamped to 0, or the string total when it clearly exceeds it."""
+    if not isinstance(value, (int, float)):
         return None
     solar = max(float(value), 0.0)
-    strings = quota.get(_SYSTEM_PV_KEY)
     if isinstance(strings, (int, float)) and solar > strings * _PV_SUM_RATIO + _PV_SUM_MARGIN:
         return float(strings)
     return solar
+
+
+def _system_solar_power(
+    quota: Mapping[str, Any], peers: list[Mapping[str, Any]]
+) -> float | None:
+    """Whole-system solar of a multi-unit system, or None for a single unit.
+
+    Whichever unit carries the system's powGetPvSum reports the largest value;
+    the others report 0.
+    """
+    units = _system_units(quota, peers)
+    if len(units) < 2:
+        return None
+    sums = [u["powGetPvSum"] for u in units if isinstance(u.get("powGetPvSum"), (int, float))]
+    if not sums:
+        return None
+    return _checked_pv_sum(max(sums), _system_pv_string_power(quota, peers))
+
+
+def _has_solar(quota: Mapping[str, Any]) -> bool:
+    return _has_strings(quota) or "powGetPvSum" in quota
+
+
+def _solar_power(quota: Mapping[str, Any]) -> float | None:
+    """This unit's own solar: the sum of its strings."""
+    if _has_strings(quota):
+        return _string_power(quota)
+    # No per-string fields: fall back to the (checked) reported total.
+    return _checked_pv_sum(quota.get("powGetPvSum"), quota.get(_SYSTEM_PV_KEY))
+
+
+def _system_solar(quota: Mapping[str, Any]) -> float | None:
+    value = quota.get(_SYSTEM_SOLAR_KEY)
+    return float(value) if isinstance(value, (int, float)) else None
 
 
 def _battery_charge_power(quota: Mapping[str, Any]) -> float | None:
@@ -797,7 +846,7 @@ _ENERGY_SENSORS: tuple[EcoFlowIntegralSensorEntityDescription, ...] = (
         native_unit_of_measurement=UnitOfEnergy.WATT_HOUR,
         suggested_display_precision=1,
         power_fn=_solar_power,
-        available_fn=lambda q: "powGetPvSum" in q,
+        available_fn=_has_solar,
     ),
     EcoFlowIntegralSensorEntityDescription(
         key="grid_import_energy",
@@ -1164,6 +1213,30 @@ def _local_meter_sensors() -> tuple[EcoFlowSensorEntityDescription, ...]:
 
 
 _LOCAL_METER_SENSORS = _local_meter_sensors()
+
+_SYSTEM_SOLAR_SENSORS: tuple[_EcoFlowDescription, ...] = (
+    EcoFlowSensorEntityDescription(
+        key="system_solar_power",
+        translation_key="sys_pv_total",
+        name="System solar power",
+        device_class=SensorDeviceClass.POWER,
+        state_class=SensorStateClass.MEASUREMENT,
+        native_unit_of_measurement=UnitOfPower.WATT,
+        quota_value_fn=lambda q: _round2(_system_solar(q)),
+        available_fn=lambda q: _system_solar(q) is not None,
+    ),
+    EcoFlowIntegralSensorEntityDescription(
+        key="system_solar_energy",
+        translation_key="sys_solar_energy",
+        name="System solar energy",
+        device_class=SensorDeviceClass.ENERGY,
+        state_class=SensorStateClass.TOTAL_INCREASING,
+        native_unit_of_measurement=UnitOfEnergy.WATT_HOUR,
+        suggested_display_precision=1,
+        power_fn=_system_solar,
+        available_fn=lambda q: _system_solar(q) is not None,
+    ),
+)
 
 _SYSTEM_CAPACITY_SENSOR = EcoFlowSensorEntityDescription(
     key="system_full_energy",
@@ -1596,9 +1669,12 @@ class StreamDevice(EcoFlowDevice):
         quota: Mapping[str, Any],
         others: Sequence[tuple[EcoFlowDevice, Mapping[str, Any]]],
     ) -> dict[str, Any]:
-        """Per-string solar of the whole system, to check powGetPvSum against."""
+        """Whole-system solar, and the per-string total it is checked against."""
         peers = [q for device, q in others if isinstance(device, StreamDevice)]
-        return {_SYSTEM_PV_KEY: _system_pv_string_power(quota, peers)}
+        return {
+            _SYSTEM_PV_KEY: _system_pv_string_power(quota, peers),
+            _SYSTEM_SOLAR_KEY: _system_solar_power(quota, peers),
+        }
 
     def build_command(self, command: dict[str, Any]) -> dict[str, Any]:
         """Wrap the control params in the Stream routing envelope."""
@@ -1653,6 +1729,9 @@ class StreamDevice(EcoFlowDevice):
         # Multi-unit systems: the MASTER also carries the whole system's capacity.
         if _is_multi_unit_master(quota):
             sensors.append(_SYSTEM_CAPACITY_SENSOR)
+        # Multi-unit systems: the MASTER also carries the whole system's solar.
+        if _role(quota) == "MASTER" and _system_solar(quota) is not None:
+            sensors.extend(_SYSTEM_SOLAR_SENSORS)
         if _local_meter_bound(quota):
             sensors.extend(_LOCAL_METER_SENSORS)
         return sensors

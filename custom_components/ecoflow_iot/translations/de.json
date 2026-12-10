@@ -115,6 +115,8 @@
       "max_cell_temp": { "name": "Max. Zelltemperatur" },
       "min_cell_temp": { "name": "Min. Zelltemperatur" },
       "sys_load": { "name": "Lastleistung" },
+      "sys_pv_total": { "name": "System-Solarleistung" },
+      "sys_solar_energy": { "name": "System-Solarenergie" },
       "system_batt_soc": { "name": "Systembatterie" },
       "system_pv_power": { "name": "System-Solarleistung" },
       "system_bat_power": { "name": "System-Batterieleistung" },

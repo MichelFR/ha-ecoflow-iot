@@ -872,9 +872,12 @@ export class EcoFlowEnergyCard extends LitElement {
       (id) => numState(this.hass.states[id])
     );
     const noSplit = this._config.grid_source === "device" || overridden;
+    // The split fields are system-wide, so the solar they are weighed against
+    // must be too (a multi-unit MASTER's own pv_total is only its strings).
+    const sysSolar = this._state("sensor.sys_pv_total");
     const s = deriveFlowStates({
       grid,
-      solar: numState(this._state("sensor.pv_total")),
+      solar: numState(sysSolar || this._state("sensor.pv_total")),
       load: numState(this._state("sensor.sys_load")),
       bat: numState(this._state("sensor.bat_power")),
       loadFromGrid: noSplit ? null : numState(this._state("sensor.load_from_grid")),
