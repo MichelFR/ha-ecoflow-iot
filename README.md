@@ -53,6 +53,8 @@ This is a decision on EcoFlow's side, not a missing feature here.
 |---|---|---|---|
 | Delta 3 Plus | `P351` | API error 1006, not in the developer docs ([#34](https://github.com/MichelFR/ha-ecoflow-iot/issues/34)) | "Not served by the open API" repair |
 | Delta 3 Classic | `P321` | API returns no data, not in the developer docs ([#7](https://github.com/MichelFR/ha-ecoflow-iot/issues/7)) | "Unsupported device" repair |
+| Delta 3 | `P231` | API returns no data, not in the developer docs ([#7](https://github.com/MichelFR/ha-ecoflow-iot/issues/7)) | "Unsupported device" repair |
+| Delta 3 1500, Delta 3 Ultra Plus, Delta 3 1000 Air | `D361`, `D511`, `PR12` | API error 1006, not in the developer docs ([#43](https://github.com/MichelFR/ha-ecoflow-iot/issues/43)) | "Not served by the open API" repair |
 | Stream Microinverter (US 120 V) | `N011` | API returns no data, not in the developer docs ([#21](https://github.com/MichelFR/ha-ecoflow-iot/issues/21)) | "Unsupported device" repair |
 | Delta Mini | `DBAB` | API error 1006, not in the developer docs ([#13](https://github.com/MichelFR/ha-ecoflow-iot/issues/13)) | Skipped silently |
 | River 2 | `R60` | API error 1006, not in the developer docs ([#13](https://github.com/MichelFR/ha-ecoflow-iot/issues/13)) | Skipped silently |

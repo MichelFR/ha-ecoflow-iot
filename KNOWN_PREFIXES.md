@@ -86,6 +86,10 @@ a "not served by the open API" repair instead. Known cases waiting on EcoFlow:
 |---|---|---|
 | `P351` | Delta 3 Plus | Answers `1006`, no developer docs. Issue #34. |
 | `P321` | Delta 3 Classic | Open API returns no data (raises "unsupported device"), no developer docs. Issue #7. |
+| `P231` | Delta 3 | Open API returns an empty quota (raises "unsupported device"), no developer docs. Issue #7. |
+| `D361` | Delta 3 1500 | Answers `1006`, no developer docs. Issue #43. |
+| `D511` | Delta 3 Ultra Plus | Answers `1006`, no developer docs. Issue #43. |
+| `PR12` | Delta 3 1000 Air | Answers `1006`, no developer docs. Issue #43. |
 | `N011` | Stream Microinverter (US 120 V) | Open API returns an empty quota (raises "unsupported device"), no developer docs (only the EU `BK` family is documented). Issue #21. |
 
 ## Sources
