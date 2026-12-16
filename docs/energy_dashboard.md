@@ -67,7 +67,7 @@ power (the Stream developer API does not report cumulative energy in its live qu
 ### Several Stream units in one system
 
 A system of two or more Stream units also gets its own device, **EcoFlow Stream
-system**, with the totals of all units: **Solar energy**, **Grid import energy**,
+system**, with the totals of all units (each unit's page shows it under *Connected via*): **Solar energy**, **Grid import energy**,
 **Grid export energy**, **Battery charge energy**, **Battery discharge energy**, their
 power sensors, plus **Battery** (SoC), **Battery capacity** and **Battery energy
 remaining**. These stay on that device when the units swap MASTER/SLAVE roles, so

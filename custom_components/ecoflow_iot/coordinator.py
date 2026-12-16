@@ -36,6 +36,7 @@ from .const import (
     DEFAULT_MQTT_STALE_SECONDS,
     DEFAULT_POLL_INTERVAL,
     DOMAIN,
+    MANUFACTURER,
     MQTT_WATCHDOG_TICKS,
     OPERATE_LATEST_QUOTAS,
     SET_ACK_TIMEOUT,
@@ -99,6 +100,9 @@ class EcoFlowCoordinator(DataUpdateCoordinator[dict[str, DeviceState]]):
         # Last firmware version written to each main device's registry entry, so
         # the registry is only touched when a firmware update changes it.
         self._registry_firmware: dict[str, str] = {}
+        # "Connected via" link last written for each main device: the device id
+        # of its multi-unit system's device, or None (see _link_system_devices).
+        self._registry_via: dict[str, str | None] = {}
         # Devices found on the account that got no entities — either unsupported
         # or a smart plug excluded by the opt-in option. Their raw quota is kept
         # so it can be surfaced in diagnostics for future entity mapping.
@@ -406,6 +410,7 @@ class EcoFlowCoordinator(DataUpdateCoordinator[dict[str, DeviceState]]):
 
         await self._async_refresh_http_only(exclude=stale_sns | resync_sns)
         self._link_systems()
+        self._link_system_devices()
         return self.data
 
     async def _async_refresh_http_only(self, *, exclude: set[str] | None = None) -> None:
@@ -479,6 +484,7 @@ class EcoFlowCoordinator(DataUpdateCoordinator[dict[str, DeviceState]]):
             state.last_full_ts = state.last_mqtt_ts
         self._sync_firmware(sn)
         self._link_systems()
+        self._link_system_devices()
         self._push_update(sn)
 
     def _link_systems(self) -> None:
@@ -527,6 +533,46 @@ class EcoFlowCoordinator(DataUpdateCoordinator[dict[str, DeviceState]]):
             if self.data[sn].online:
                 return sn
         return members[0] if members else None
+
+    def system_device_info(self, group: str, sn: str) -> dr.DeviceInfo:
+        """Device info of multi-unit system ``group``, of which ``sn`` is a unit."""
+        model = self.devices[sn].system_model
+        return dr.DeviceInfo(
+            identifiers={(DOMAIN, f"system_{group}")},
+            manufacturer=MANUFACTURER,
+            model=model,
+            name=model,
+        )
+
+    def _link_system_devices(self) -> None:
+        """Show each unit of a multi-unit system as "Connected via" its device.
+
+        Runs after every update, so a system that forms (or a unit that leaves
+        it) after setup is linked without a reload; the registry is only
+        written when a link changes. Units stay full devices of their own.
+        """
+        if not self.parent_device_ids:
+            return  # entry setup has not registered the main devices yet
+        wanted: dict[str, str | None] = dict.fromkeys(self.parent_device_ids)
+        dev_reg = dr.async_get(self.hass)
+        for group, members in self.system_groups().items():
+            if all(self._registry_via.get(sn) is not None for sn in members):
+                # Linked already; the system device id never changes.
+                for sn in members:
+                    wanted[sn] = self._registry_via[sn]
+                continue
+            system_id = dev_reg.async_get_or_create_from_info(
+                config_entry_id=self.config_entry.entry_id,
+                device_info=self.system_device_info(group, members[0]),
+            ).id
+            for sn in members:
+                wanted[sn] = system_id
+        for sn, via in wanted.items():
+            device_id = self.parent_device_ids.get(sn)
+            if device_id is None or (sn in self._registry_via and self._registry_via[sn] == via):
+                continue
+            dev_reg.async_update_device(device_id, via_device_id=via)
+            self._registry_via[sn] = via
 
     def _trace(self, sn: str, source: str, values: dict[str, Any]) -> None:
         """Log the device's traced keys exactly as received, if tracing is on."""

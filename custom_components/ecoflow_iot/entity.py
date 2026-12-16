@@ -100,14 +100,8 @@ class EcoFlowEntity(CoordinatorEntity[EcoFlowCoordinator]):
         child = description.child_device
         parent_id = coordinator.parent_device_ids.get(sn)
         if system_group is not None:
-            model = coordinator.devices[sn].system_model
             self._attr_unique_id = f"system_{system_group}_{description.key}"
-            self._attr_device_info = DeviceInfo(
-                identifiers={(DOMAIN, f"system_{system_group}")},
-                manufacturer=MANUFACTURER,
-                model=model,
-                name=model,
-            )
+            self._attr_device_info = coordinator.system_device_info(system_group, sn)
         elif child is not None and parent_id is not None:
             self._attr_device_info = ChildDeviceInfo(
                 identifiers={(DOMAIN, f"{sn}_{child.key}")},

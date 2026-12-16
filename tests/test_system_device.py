@@ -14,9 +14,13 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import ha_stubs  # noqa: E402,F401
 from ecoflow_iot import sensor  # noqa: E402
+from ecoflow_iot import coordinator as coordinator_mod  # noqa: E402
 from ecoflow_iot.coordinator import EcoFlowCoordinator  # noqa: E402
 from ecoflow_iot.devices.base import Platform  # noqa: E402
 from ecoflow_iot.devices.solar_systems.stream import StreamDevice  # noqa: E402
+
+# The stubbed device-registry module has no DeviceInfo; a dict stands in.
+coordinator_mod.dr = types.SimpleNamespace(DeviceInfo=lambda **kw: kw)
 
 fails = 0
 
@@ -52,6 +56,7 @@ def make_coordinator(quotas):
     )
     coord.system_groups = lambda: EcoFlowCoordinator.system_groups(coord)
     coord.system_source_sn = lambda g: EcoFlowCoordinator.system_source_sn(coord, g)
+    coord.system_device_info = lambda g, sn: EcoFlowCoordinator.system_device_info(coord, g, sn)
     coord.link = lambda: EcoFlowCoordinator._link_systems(coord)
     coord.link()
     return coord
@@ -107,6 +112,49 @@ coord.link()
 check("single unit left: no group", coord.system_groups(), {})
 check("single unit left: source falls back to the bound unit", power._source_sn, "BK61A")
 check("single unit left: system values cleared", power.native_value, None)
+
+# "Connected via": every unit of a system links to the system's device.
+class FakeRegistry:
+    def __init__(self):
+        self.created = []
+        self.via = {}
+
+    def async_get_or_create_from_info(self, config_entry_id, device_info):
+        self.created.append(device_info["identifiers"])
+        return types.SimpleNamespace(id="dev_" + next(iter(device_info["identifiers"]))[1])
+
+    def async_update_device(self, device_id, via_device_id):
+        self.via[device_id] = via_device_id
+
+
+reg = FakeRegistry()
+coordinator_mod.dr = types.SimpleNamespace(async_get=lambda hass: reg, DeviceInfo=lambda **kw: kw)
+linked = make_coordinator({
+    "BK61A": unit("MASTER", 46.0, 3840),
+    "BK11B": unit("SLAVE", 46.0, 1920),
+    "BK99C": unit("MASTER", 80.0, 1920, group=5),
+})
+linked.hass = None
+linked.config_entry = types.SimpleNamespace(entry_id="entry")
+linked._registry_via = {}
+link_devices = lambda: EcoFlowCoordinator._link_system_devices(linked)  # noqa: E731
+
+link_devices()
+check("no links before the units are registered", reg.via, {})
+linked.parent_device_ids = {"BK61A": "dev_a", "BK11B": "dev_b", "BK99C": "dev_c"}
+link_devices()
+sys_id = f"dev_system_{GROUP}"
+check("system device registered", reg.created, [{("ecoflow_iot", f"system_{GROUP}")}])
+check("units connected via the system", (reg.via["dev_a"], reg.via["dev_b"]), (sys_id, sys_id))
+check("unit outside a system not linked", reg.via["dev_c"], None)
+reg.via.clear()
+reg.created.clear()
+link_devices()
+check("unchanged links are not rewritten", (reg.via, reg.created), ({}, []))
+# A unit leaves the system: only it is unlinked.
+linked.data["BK11B"].quota["systemGroupId"] = 9
+link_devices()
+check("leaving unit unlinked; the other is alone now", reg.via, {"dev_a": None, "dev_b": None})
 
 print(f"\nRESULT: {'PASS' if not fails else f'{fails} FAILED'}")
 sys.exit(1 if fails else 0)

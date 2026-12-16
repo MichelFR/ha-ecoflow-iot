@@ -98,6 +98,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: EcoFlowConfigEntry) -> N
             config_entry_id=entry.entry_id,
             device_info=main_device_info(coordinator, sn),
         ).id
+    # Units of a multi-unit system show as "Connected via" the system's device.
+    coordinator._link_systems()
+    coordinator._link_system_devices()
 
     # No update listener: the options flow (OptionsFlowWithReload) and the reauth
     # flow (async_update_reload_and_abort) schedule their own reloads. HA rejects

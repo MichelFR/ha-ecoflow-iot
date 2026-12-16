@@ -88,7 +88,7 @@ Legend: 🔧 = diagnostic entity · 💤 = disabled by default · 🌐 = HTTP-on
 
 ## EcoFlow Stream system sensors
 
-A system of two or more units also gets its own device, **EcoFlow Stream system**, with these totals. They stay on that device whichever unit is MASTER, so they are the ones to use in the Energy dashboard.
+A system of two or more units also gets its own device, **EcoFlow Stream system**, with these totals. They stay on that device whichever unit is MASTER, so they are the ones to use in the Energy dashboard. Each unit shows as *Connected via* that device.
 
 | Entity | Device class | Unit | Quota key | Flags |
 |---|---|---|---|---|

@@ -279,7 +279,7 @@ def render_device(cls, category) -> str:
                   "A system of two or more units also gets its own device, "
                   f"**{dev.system_model}**, with these totals. They stay on that "
                   "device whichever unit is MASTER, so they are the ones to use in "
-                  "the Energy dashboard.", "",
+                  "the Energy dashboard. Each unit shows as *Connected via* that device.", "",
                   table(rows, ["Entity", "Device class", "Unit", "Quota key", "Flags"]),
                   ""]
 
