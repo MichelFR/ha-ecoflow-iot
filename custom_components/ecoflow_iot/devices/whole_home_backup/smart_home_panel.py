@@ -23,7 +23,8 @@ Quota key reference:
                                   channels + 2 battery ports (cmdSet=11, id=96,
                                   undocumented; pushed unprefixed over MQTT)
   loadChInfo.info               — array[10] of {iconNum, chName}: user-assigned
-                                  channel names as null-padded byte arrays (id=33)
+                                  channel names (id=33); null-padded byte arrays
+                                  over MQTT, plain strings in HTTP quota/all
   heartbeat.energyInfos         — array[2] of per-battery-port state (SoC, power,
                                   temperature, charge/discharge time, stateBean)
   mainsLoadWatt.watth           — array[10]×24 hourly grid Wh per channel (id=48)
@@ -197,20 +198,24 @@ def _ch_name_list(quota: Mapping[str, Any]) -> list[Any] | None:
 def _ch_name(quota: Mapping[str, Any], ch: int) -> str | None:
     """Decode the user-assigned name of channel *ch* from loadChInfo.info.
 
-    ``chName`` is a null-padded array of byte values; anything undecodable or
-    empty returns None.
+    MQTT pushes ``chName`` as a null-padded array of byte values, while the
+    HTTP ``quota/all`` snapshot already returns it as a plain string.  Empty
+    or undecodable names return None.
     """
     info = _ch_name_list(quota)
     if info is None or ch >= len(info) or not isinstance(info[ch], dict):
         return None
     raw = info[ch].get("chName")
-    if not isinstance(raw, list):
-        return None
-    try:
-        name = bytes(b for b in raw if isinstance(b, int) and 0 < b < 256).decode(
-            "utf-8", errors="ignore"
-        )
-    except ValueError:
+    if isinstance(raw, str):
+        name = raw.replace("\x00", "")
+    elif isinstance(raw, list):
+        try:
+            name = bytes(
+                b for b in raw if isinstance(b, int) and 0 < b < 256
+            ).decode("utf-8", errors="ignore")
+        except ValueError:
+            return None
+    else:
         return None
     return name.strip() or None
 

@@ -105,7 +105,24 @@ assert _ch_name(DIAG, 3) is None  # all-zero name
 assert _ch_name(DIAG, 9) is None  # out of range
 assert _ch_name({"loadChInfo": {"info": DIAG["loadChInfo.info"]}}, 2) == "Refrigerator"
 assert _ch_name({}, 0) is None
-assert _ch_name({"loadChInfo.info": [{"chName": "junk"}]}, 0) is None
+assert _ch_name({"loadChInfo.info": [{"chName": 42}]}, 0) is None
+
+# HTTP quota/all (issue #12, second dump): nested loadChInfo dict without
+# cmdSet/id, chName already decoded to a plain string.
+HTTP_NAMES = {
+    "loadChInfo": {
+        "info": [
+            {"iconNum": 14, "chName": "Porch"},
+            {"iconNum": 3, "chName": "Bedroom"},
+            {"iconNum": 0, "chName": ""},
+            {"iconNum": 15, "chName": "Fridge\x00\x00"},
+        ]
+    }
+}
+assert _ch_name(HTTP_NAMES, 0) == "Porch"
+assert _ch_name(HTTP_NAMES, 1) == "Bedroom"
+assert _ch_name(HTTP_NAMES, 2) is None  # unnamed circuit
+assert _ch_name(HTTP_NAMES, 3) == "Fridge"
 
 # Daily energy = row sums of the hourly Wh matrices.
 assert _row_sum(DIAG, "mainsLoadWatt.watth", 0) == 58.0
@@ -157,6 +174,9 @@ assert by_key["ch3_watt"].quota_value_fn({"infoList": PUSHED}) == 0.0
 assert by_key["ch3_watt"].available_fn({"infoList": PUSHED})
 assert not by_key["ch3_watt"].available_fn({})
 assert by_key["ch1_name"].quota_value_fn(DIAG) == "Foyer"
+assert by_key["ch2_name"].available_fn(HTTP_NAMES)
+assert by_key["ch2_name"].quota_value_fn(HTTP_NAMES) == "Bedroom"
+assert not by_key["ch3_name"].available_fn(HTTP_NAMES)
 assert by_key["ch1_grid_watth"].quota_value_fn(DIAG) == 58.0
 assert by_key["battery_port2_soc"].quota_value_fn(DIAG) == 89
 assert by_key["battery_port2_charge_watth"].quota_value_fn(DIAG) == 744.0
