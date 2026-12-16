@@ -80,10 +80,17 @@ class EcoFlowEntity(CoordinatorEntity[EcoFlowCoordinator]):
         coordinator: EcoFlowCoordinator,
         sn: str,
         description: _EcoFlowDescription,
+        *,
+        system_group: str | None = None,
     ) -> None:
-        """Bind the entity to a device serial and description."""
+        """Bind the entity to a device serial and description.
+
+        With ``system_group`` the entity belongs to that multi-unit system's
+        own device instead of unit ``sn``, and reads whichever member is online.
+        """
         super().__init__(coordinator)
         self._sn = sn
+        self._system_group = system_group
         self.entity_description = description  # type: ignore[assignment]
         self._attr_unique_id = f"{sn}_{description.key}"
         if description.translation_placeholders is not None:
@@ -92,7 +99,16 @@ class EcoFlowEntity(CoordinatorEntity[EcoFlowCoordinator]):
             )
         child = description.child_device
         parent_id = coordinator.parent_device_ids.get(sn)
-        if child is not None and parent_id is not None:
+        if system_group is not None:
+            model = coordinator.devices[sn].system_model
+            self._attr_unique_id = f"system_{system_group}_{description.key}"
+            self._attr_device_info = DeviceInfo(
+                identifiers={(DOMAIN, f"system_{system_group}")},
+                manufacturer=MANUFACTURER,
+                model=model,
+                name=model,
+            )
+        elif child is not None and parent_id is not None:
             self._attr_device_info = ChildDeviceInfo(
                 identifiers={(DOMAIN, f"{sn}_{child.key}")},
                 name=child.name,
@@ -102,13 +118,28 @@ class EcoFlowEntity(CoordinatorEntity[EcoFlowCoordinator]):
             self._attr_device_info = main_device_info(coordinator, sn)
 
     @property
+    def _source_sn(self) -> str:
+        """The unit whose state this entity reads."""
+        if self._system_group is None:
+            return self._sn
+        return self.coordinator.system_source_sn(self._system_group) or self._sn
+
+    @property
     def _state(self) -> DeviceState | None:
-        return self.coordinator.data.get(self._sn)
+        return self.coordinator.data.get(self._source_sn)
+
+    def _ignores_push(self) -> bool:
+        """Whether the current MQTT push is for another device than this one."""
+        pushed = self.coordinator.pushed_sn
+        if pushed is None:
+            return False
+        if self._system_group is None:
+            return pushed != self._sn
+        return pushed not in self.coordinator.system_groups().get(self._system_group, ())
 
     @callback
     def _handle_coordinator_update(self) -> None:
-        pushed = self.coordinator.pushed_sn
-        if pushed is not None and pushed != self._sn:
+        if self._ignores_push():
             return
         super()._handle_coordinator_update()
 

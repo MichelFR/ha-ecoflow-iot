@@ -1248,6 +1248,223 @@ _SYSTEM_CAPACITY_SENSOR = EcoFlowSensorEntityDescription(
     entity_category=EntityCategory.DIAGNOSTIC,
 )
 
+# --- System device -------------------------------------------------------------
+#
+# Issues #42/#44: a multi-unit system's totals sat on whichever unit was MASTER,
+# so a sensor (and its Energy-dashboard history) moved to another unit whenever
+# the roles changed. The system now gets its own Home Assistant device, keyed by
+# systemGroupId, whose entities read these values. Every unit of the system
+# carries the same values, so the device works whichever unit is online.
+#
+# From a 3-unit system (issue #37 diagnostics): the MASTER's powGetBpCms and
+# powGetSysLoad are the whole system's while the SLAVEs report 0; battery SoC
+# and capacity are per unit (bmsBattSoc / bmsDesignCap); gridConnectionPower is
+# each unit's own grid port, so the system's is their sum.
+_SYS_BATT_SOC_KEY = "_sysBattSoc"
+_SYS_BATT_CAP_KEY = "_sysBattCap"
+_SYS_BATT_REMAIN_KEY = "_sysBattRemain"
+_SYS_BATT_POWER_KEY = "_sysBattPower"
+_SYS_LOAD_KEY = "_sysLoadPower"
+_SYS_GRID_KEY = "_sysGridPower"
+
+
+def _num(value: Any) -> float | None:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    return float(value)
+
+
+def _system_group_id(quota: Mapping[str, Any]) -> str | None:
+    group = quota.get("systemGroupId")
+    if isinstance(group, bool) or not isinstance(group, (int, str)) or not group:
+        return None
+    return str(group)
+
+
+def _system_members(
+    quota: Mapping[str, Any], peers: list[Mapping[str, Any]]
+) -> list[Mapping[str, Any]]:
+    """This unit plus the peers reporting the same systemGroupId."""
+    group = _system_group_id(quota)
+    if group is None:
+        return [quota]
+    return [quota, *(p for p in peers if _system_group_id(p) == group)]
+
+
+def _system_pick(units: list[Mapping[str, Any]], key: str) -> float | None:
+    """A system-wide field: the MASTER's, else the largest magnitude reported.
+
+    Only one unit carries the system's value; the others report 0. Mid-election
+    there may be no MASTER, and then the non-zero one is the system's.
+    """
+    for unit in units:
+        if _role(unit) == "MASTER" and (value := _num(unit.get(key))) is not None:
+            return value
+    values = [v for u in units if (v := _num(u.get(key))) is not None]
+    return max(values, key=abs) if values else None
+
+
+def _system_aggregates(
+    quota: Mapping[str, Any], peers: list[Mapping[str, Any]]
+) -> dict[str, Any]:
+    units = _system_members(quota, peers)
+    keys = (
+        _SYS_BATT_SOC_KEY,
+        _SYS_BATT_CAP_KEY,
+        _SYS_BATT_REMAIN_KEY,
+        _SYS_BATT_POWER_KEY,
+        _SYS_LOAD_KEY,
+        _SYS_GRID_KEY,
+    )
+    if len(units) < 2:
+        return dict.fromkeys(keys)
+    values: dict[str, Any] = dict.fromkeys(keys)
+    packs = [(_num(u.get("bmsBattSoc")), _num(u.get("bmsDesignCap"))) for u in units]
+    if all(soc is not None and cap for soc, cap in packs):
+        capacity = sum(cap for _, cap in packs)
+        stored = sum(soc * cap / 100 for soc, cap in packs)
+        values[_SYS_BATT_CAP_KEY] = round(capacity, 1)
+        values[_SYS_BATT_REMAIN_KEY] = round(stored, 1)
+        values[_SYS_BATT_SOC_KEY] = round(stored / capacity * 100, 1)
+    values[_SYS_BATT_POWER_KEY] = _system_pick(units, "powGetBpCms")
+    values[_SYS_LOAD_KEY] = _system_pick(units, "powGetSysLoad")
+    grid = [v for u in units if (v := _num(u.get("gridConnectionPower"))) is not None]
+    values[_SYS_GRID_KEY] = round(sum(grid), 2) if grid else None
+    return values
+
+
+def _sys_value(key: str):
+    def read(quota: Mapping[str, Any]) -> float | None:
+        return _num(quota.get(key))
+
+    return read
+
+
+def _sys_round(key: str):
+    read = _sys_value(key)
+    return lambda q: _round2(read(q))
+
+
+def _sys_has(key: str):
+    read = _sys_value(key)
+    return lambda q: read(q) is not None
+
+
+def _sys_battery_charge(quota: Mapping[str, Any]) -> float | None:
+    value = _num(quota.get(_SYS_BATT_POWER_KEY))
+    return None if value is None else max(value, 0.0)
+
+
+def _sys_battery_discharge(quota: Mapping[str, Any]) -> float | None:
+    value = _num(quota.get(_SYS_BATT_POWER_KEY))
+    return None if value is None else max(-value, 0.0)
+
+
+def _sys_power_sensor(key: str, name: str, source: str) -> EcoFlowSensorEntityDescription:
+    return EcoFlowSensorEntityDescription(
+        key=key,
+        translation_key=f"system_device_{key}",
+        name=name,
+        device_class=SensorDeviceClass.POWER,
+        state_class=SensorStateClass.MEASUREMENT,
+        native_unit_of_measurement=UnitOfPower.WATT,
+        quota_value_fn=_sys_round(source),
+        available_fn=_sys_has(source),
+    )
+
+
+def _sys_energy_sensor(key: str, name: str, **kwargs: Any) -> EcoFlowIntegralSensorEntityDescription:
+    return EcoFlowIntegralSensorEntityDescription(
+        key=key,
+        translation_key=f"system_device_{key}",
+        name=name,
+        device_class=SensorDeviceClass.ENERGY,
+        state_class=SensorStateClass.TOTAL_INCREASING,
+        native_unit_of_measurement=UnitOfEnergy.WATT_HOUR,
+        suggested_display_precision=1,
+        **kwargs,
+    )
+
+
+_SYSTEM_DEVICE_SENSORS: tuple[_EcoFlowDescription, ...] = (
+    EcoFlowSensorEntityDescription(
+        key="battery_level",
+        translation_key="system_device_battery_level",
+        name="Battery",
+        device_class=SensorDeviceClass.BATTERY,
+        state_class=SensorStateClass.MEASUREMENT,
+        native_unit_of_measurement=UnitOfRatio.PERCENTAGE,
+        quota_value_fn=_sys_value(_SYS_BATT_SOC_KEY),
+        available_fn=_sys_has(_SYS_BATT_SOC_KEY),
+    ),
+    EcoFlowSensorEntityDescription(
+        key="battery_capacity",
+        translation_key="system_device_battery_capacity",
+        name="Battery capacity",
+        device_class=SensorDeviceClass.ENERGY_STORAGE,
+        state_class=SensorStateClass.MEASUREMENT,
+        native_unit_of_measurement=UnitOfEnergy.WATT_HOUR,
+        quota_value_fn=_sys_value(_SYS_BATT_CAP_KEY),
+        available_fn=_sys_has(_SYS_BATT_CAP_KEY),
+    ),
+    EcoFlowSensorEntityDescription(
+        key="battery_energy_remaining",
+        translation_key="system_device_battery_energy_remaining",
+        name="Battery energy remaining",
+        device_class=SensorDeviceClass.ENERGY_STORAGE,
+        state_class=SensorStateClass.MEASUREMENT,
+        native_unit_of_measurement=UnitOfEnergy.WATT_HOUR,
+        quota_value_fn=_sys_value(_SYS_BATT_REMAIN_KEY),
+        available_fn=_sys_has(_SYS_BATT_REMAIN_KEY),
+    ),
+    _sys_power_sensor("battery_power", "Battery power", _SYS_BATT_POWER_KEY),
+    _sys_power_sensor("solar_power", "Solar power", _SYSTEM_SOLAR_KEY),
+    _sys_power_sensor("load_power", "Load power", _SYS_LOAD_KEY),
+    EcoFlowSensorEntityDescription(
+        key="grid_power",
+        translation_key="system_device_grid_power",
+        name="Grid power",
+        mqtt_key=_SYS_GRID_KEY,
+        device_class=SensorDeviceClass.POWER,
+        state_class=SensorStateClass.MEASUREMENT,
+        native_unit_of_measurement=UnitOfPower.WATT,
+        grid_role=GridRole.SIGNED,
+        available_fn=_sys_has(_SYS_GRID_KEY),
+    ),
+    _sys_energy_sensor(
+        "battery_charge_energy",
+        "Battery charge energy",
+        power_fn=_sys_battery_charge,
+        available_fn=_sys_has(_SYS_BATT_POWER_KEY),
+    ),
+    _sys_energy_sensor(
+        "battery_discharge_energy",
+        "Battery discharge energy",
+        power_fn=_sys_battery_discharge,
+        available_fn=_sys_has(_SYS_BATT_POWER_KEY),
+    ),
+    _sys_energy_sensor(
+        "solar_energy",
+        "Solar energy",
+        power_fn=_system_solar,
+        available_fn=_sys_has(_SYSTEM_SOLAR_KEY),
+    ),
+    _sys_energy_sensor(
+        "grid_import_energy",
+        "Grid import energy",
+        mqtt_key=_SYS_GRID_KEY,
+        grid_role=GridRole.IMPORT,
+        available_fn=_sys_has(_SYS_GRID_KEY),
+    ),
+    _sys_energy_sensor(
+        "grid_export_energy",
+        "Grid export energy",
+        mqtt_key=_SYS_GRID_KEY,
+        grid_role=GridRole.EXPORT,
+        available_fn=_sys_has(_SYS_GRID_KEY),
+    ),
+)
+
 # --- Binary sensors ----------------------------------------------------------
 
 # Fields that report a non-zero code when something is wrong. Deliberately
@@ -1674,7 +1891,21 @@ class StreamDevice(EcoFlowDevice):
         return {
             _SYSTEM_PV_KEY: _system_pv_string_power(quota, peers),
             _SYSTEM_SOLAR_KEY: _system_solar_power(quota, peers),
+            **_system_aggregates(quota, peers),
         }
+
+    system_model = "EcoFlow Stream system"
+
+    def system_group(self, quota: Mapping[str, Any]) -> str | None:
+        """The Stream system (systemGroupId) this unit belongs to."""
+        return _system_group_id(quota)
+
+    def system_entity_descriptions(
+        self, platform: Platform
+    ) -> list[_EcoFlowDescription]:
+        if platform == Platform.SENSOR:
+            return list(_SYSTEM_DEVICE_SENSORS)
+        return []
 
     def build_command(self, command: dict[str, Any]) -> dict[str, Any]:
         """Wrap the control params in the Stream routing envelope."""

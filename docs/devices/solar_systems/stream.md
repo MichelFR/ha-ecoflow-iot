@@ -86,6 +86,25 @@ Legend: 🔧 = diagnostic entity · 💤 = disabled by default · 🌐 = HTTP-on
 | Local IP address | — | — | `iotIpAddress` | 🔧 💤 ⚠️ |
 | Gateway IP address | — | — | `iotGatewayAddress` | 🔧 💤 ⚠️ |
 
+## EcoFlow Stream system sensors
+
+A system of two or more units also gets its own device, **EcoFlow Stream system**, with these totals. They stay on that device whichever unit is MASTER, so they are the ones to use in the Energy dashboard.
+
+| Entity | Device class | Unit | Quota key | Flags |
+|---|---|---|---|---|
+| Battery | battery | % | _computed_ |  |
+| Battery capacity | energy_storage | Wh | _computed_ |  |
+| Battery energy remaining | energy_storage | Wh | _computed_ |  |
+| Battery power | power | W | _computed_ |  |
+| Solar power | power | W | _computed_ |  |
+| Load power | power | W | _computed_ |  |
+| Grid power | power | W | _computed_ |  |
+| Battery charge energy | energy | Wh | _integrated_ |  |
+| Battery discharge energy | energy | Wh | _integrated_ |  |
+| Solar energy | energy | Wh | _integrated_ |  |
+| Grid import energy | energy | Wh | _integrated_ |  |
+| Grid export energy | energy | Wh | _integrated_ |  |
+
 ## Binary sensors
 
 | Entity | Device class | Quota key | Flags |

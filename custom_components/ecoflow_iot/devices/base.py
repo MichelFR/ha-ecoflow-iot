@@ -255,6 +255,28 @@ class EcoFlowDevice:
         """
         return {}
 
+    # Name of the Home Assistant device that holds a multi-unit system's
+    # entities (see ``system_group``).
+    system_model: str = "EcoFlow system"
+
+    def system_group(self, quota: Mapping[str, Any]) -> str | None:
+        """Id of the multi-unit system this unit belongs to, or None.
+
+        Units of the same class that report the same id form a system. A system
+        of two or more units gets its own Home Assistant device with the
+        entities from ``system_entity_descriptions``. Those entities read the
+        quota of any online member, so they must only use values every member
+        carries alike (computed in ``system_values``). Unlike entities on a
+        unit, they keep their identity when the units swap roles.
+        """
+        return None
+
+    def system_entity_descriptions(
+        self, platform: Platform
+    ) -> list[_EcoFlowDescription]:
+        """Entity descriptions of this unit's system device (none by default)."""
+        return []
+
     def has_http_only_entities(self) -> bool:
         """Whether any entity on any platform is marked ``http_only``.
 

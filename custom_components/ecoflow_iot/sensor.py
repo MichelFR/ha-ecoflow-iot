@@ -76,6 +76,20 @@ async def async_setup_entry(
                     new_entities.append(EcoFlowIntegralSensor(coordinator, sn, description))
                 else:
                     new_entities.append(EcoFlowSensor(coordinator, sn, description))
+        # Multi-unit systems get their own device, whichever unit is MASTER.
+        for group, members in coordinator.system_groups().items():
+            sn = members[0]
+            seen = added.setdefault(f"system_{group}", set())
+            for description in coordinator.devices[sn].system_entity_descriptions(_PLATFORM):
+                if description.key in seen:
+                    continue
+                seen.add(description.key)
+                cls = (
+                    EcoFlowIntegralSensor
+                    if isinstance(description, EcoFlowIntegralSensorEntityDescription)
+                    else EcoFlowSensor
+                )
+                new_entities.append(cls(coordinator, sn, description, system_group=group))
         if new_entities:
             async_add_entities(new_entities)
 
@@ -93,9 +107,11 @@ class EcoFlowSensor(EcoFlowEntity, SensorEntity):
         coordinator: EcoFlowCoordinator,
         sn: str,
         description: EcoFlowSensorEntityDescription,
+        *,
+        system_group: str | None = None,
     ) -> None:
         """Bind the sensor and start with no cached dynamic icon."""
-        super().__init__(coordinator, sn, description)
+        super().__init__(coordinator, sn, description, system_group=system_group)
         self._icon_for: Any = _UNSET
         self._icon: str | None = None
 
@@ -149,9 +165,11 @@ class EcoFlowIntegralSensor(EcoFlowEntity, RestoreSensor):
         coordinator: EcoFlowCoordinator,
         sn: str,
         description: EcoFlowIntegralSensorEntityDescription,
+        *,
+        system_group: str | None = None,
     ) -> None:
         """Initialise the running total and last-sample tracking."""
-        super().__init__(coordinator, sn, description)
+        super().__init__(coordinator, sn, description, system_group=system_group)
         self._energy_wh: float = 0.0
         self._last_power: float | None = None
         self._last_ts: datetime | None = None
@@ -196,8 +214,7 @@ class EcoFlowIntegralSensor(EcoFlowEntity, RestoreSensor):
     @callback
     def _handle_coordinator_update(self) -> None:
         """Integrate the latest power sample, then write state."""
-        pushed = self.coordinator.pushed_sn
-        if pushed is not None and pushed != self._sn:
+        if self._ignores_push():
             return
         self._accumulate(write=True)
 

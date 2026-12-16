@@ -196,7 +196,7 @@ def sysv(q, ps):
 
 
 check("system strings sum every unit", sysv(MAIN_Q, peers)[S], 230.0)
-check("other system excluded", sysv(MAIN_Q, [(StreamDevice("X"), {**PANELS_Q, "systemGroupId": 7})]), {S: 70.0, SS: None})
+check("other system excluded", {k: v for k, v in sysv(MAIN_Q, [(StreamDevice("X"), {**PANELS_Q, "systemGroupId": 7})]).items() if k in (S, SS)}, {S: 70.0, SS: None})
 check("missing group id still links", sysv({k: v for k, v in MAIN_Q.items() if k != "systemGroupId"}, peers)[S], 230.0)
 check("microinverter not part of the system", sysv(MAIN_Q, [(StreamMicroinverterDevice("BK99"), PANELS_Q)])[S], 70.0)
 check("unit without string keys -> no check", sysv(MAIN_Q, [(StreamDevice("BK31"), {"systemGroupId": GROUP, "powGetPvSum": 0.0})])[S], None)
@@ -301,6 +301,49 @@ check("calendar_soh flagged undocumented", SENS["calendar_soh"].undocumented, Tr
 check("problem flagged undocumented", BIN["problem"].undocumented, True)
 # A documented entity stays unflagged.
 check("battery SoC NOT flagged", SENS["cms_batt_soc"].undocumented, False)
+
+# Issues #42/#44: the system's totals live on their own device, keyed by
+# systemGroupId, so they don't move when the MASTER changes. Field values from
+# the reporter's 3-unit system (issue #37 diagnostics).
+J_MASTER = {"systemGroupId": GROUP, "distributedDeviceStatus": "MASTER", "bmsBattSoc": 46.0, "bmsDesignCap": 3840,
+            "cmsBattSoc": 45.0, "cmsBattFullEnergy": 7680, "powGetBpCms": -700.136, "powGetSysLoad": 700.136,
+            "gridConnectionPower": 666.1933, "powGetPvSum": 0.0, "powGetPv": 0.0}
+J_SLAVE = {"systemGroupId": GROUP, "distributedDeviceStatus": "SLAVE", "bmsBattSoc": 46.0, "bmsDesignCap": 1920,
+           "powGetBpCms": 0.0, "powGetSysLoad": 0.0, "gridConnectionPower": 0.0, "powGetPvSum": 0.0, "powGetPv": 0.0}
+J_ELECT = {"systemGroupId": GROUP, "distributedDeviceStatus": "ELECTION", "bmsBattSoc": 43.0, "bmsDesignCap": 1920,
+           "powGetBpCms": 0.0, "powGetSysLoad": 0.0, "gridConnectionPower": 33.004597, "powGetPvSum": 0.0, "powGetPv": 0.0}
+jv = sysv(J_SLAVE, [(StreamDevice("BK61"), J_MASTER), (StreamDevice("BK31"), J_ELECT)])
+check("system capacity = sum of packs", jv["_sysBattCap"], 7680.0)
+check("system SoC weighted by capacity", jv["_sysBattSoc"], 45.2)
+check("system remaining energy", jv["_sysBattRemain"], 3475.2)
+check("system battery power = MASTER's", jv["_sysBattPower"], -700.136)
+check("system load = MASTER's", jv["_sysLoadPower"], 700.136)
+check("system grid = sum of grid ports", jv["_sysGridPower"], 699.2)
+check("every unit computes the same values", sysv(J_MASTER, [(StreamDevice("BK11"), J_SLAVE), (StreamDevice("BK31"), J_ELECT)]), jv)
+no_master = sysv({**J_ELECT, "powGetBpCms": -650.0}, [(StreamDevice("BK11"), J_SLAVE), (StreamDevice("BK61"), {**J_MASTER, "distributedDeviceStatus": "ELECTION", "powGetBpCms": 0.0})])
+check("mid-election: non-zero unit carries battery power", no_master["_sysBattPower"], -650.0)
+check("single unit: no system values", sysv(J_MASTER, [])["_sysBattCap"], None)
+check("other group not summed", sysv(J_MASTER, [(StreamDevice("X"), {**J_SLAVE, "systemGroupId": 7})])["_sysBattCap"], None)
+check("pack without capacity -> no SoC", sysv(J_MASTER, [(StreamDevice("BK11"), {**J_SLAVE, "bmsDesignCap": None})])["_sysBattSoc"], None)
+check("system group id", dev.system_group(J_MASTER), str(GROUP))
+check("no group id -> no system", dev.system_group({}), None)
+check("zero group id -> no system", dev.system_group({"systemGroupId": 0}), None)
+
+SYSD = {d.key: d for d in dev.system_entity_descriptions(Platform.SENSOR)}
+check("system device keys unique", len(SYSD), len(dev.system_entity_descriptions(Platform.SENSOR)))
+check("system device sensors", sorted(SYSD), sorted([
+    "battery_level", "battery_capacity", "battery_energy_remaining", "battery_power", "solar_power",
+    "load_power", "grid_power", "battery_charge_energy", "battery_discharge_energy", "solar_energy",
+    "grid_import_energy", "grid_export_energy"]))
+JQ = {**J_SLAVE, **jv, "_systemSolarPower": 233.0}
+check("system battery value", raw_value(SYSD["battery_level"], JQ), 45.2)
+check("system solar value", raw_value(SYSD["solar_power"], JQ), 233.0)
+check("system discharge integrates battery power", SYSD["battery_discharge_energy"].power_fn(JQ), 700.136)
+check("system charge 0 while discharging", SYSD["battery_charge_energy"].power_fn(JQ), 0.0)
+check("system solar energy integrates system solar", SYSD["solar_energy"].power_fn(JQ), 233.0)
+check("system grid uses the summed key", SYSD["grid_import_energy"].mqtt_key, "_sysGridPower")
+check("system sensors unavailable without data", available(SYSD["battery_power"], {}), False)
+check("no system device on other platforms", dev.system_entity_descriptions(Platform.SWITCH), [])
 
 print(f"\nRESULT: {'PASS' if not fails else f'{fails} FAILED'}")
 sys.exit(1 if fails else 0)

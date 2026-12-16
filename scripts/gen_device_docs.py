@@ -146,8 +146,12 @@ def unit(d) -> str:
 
 
 def quota_key(d) -> str:
-    if getattr(d, "mqtt_key", ""):
-        return f"`{d.mqtt_key}`"
+    key = getattr(d, "mqtt_key", "")
+    if key and key.startswith("_"):
+        # A value the integration derives (system_values), not a device field.
+        return "_integrated_" if hasattr(d, "power_fn") else "_computed_"
+    if key:
+        return f"`{key}`"
     if getattr(d, "power_fn", None) is not None:
         return "_integrated_"
     if getattr(d, "quota_value_fn", None) is not None:
@@ -265,6 +269,18 @@ def render_device(cls, category) -> str:
                 for d in sensors]
         lines += ["## Sensors", "",
                   ctable(rows, sensors, ["Entity", "Device class", "Unit", "Quota key", "Flags"]),
+                  ""]
+
+    system = dev.system_entity_descriptions(Auto("Platform.SENSOR"))
+    if system:
+        rows = [[d.name or d.key, device_class(d), unit(d), quota_key(d), flags(d)]
+                for d in system]
+        lines += [f"## {dev.system_model} sensors", "",
+                  "A system of two or more units also gets its own device, "
+                  f"**{dev.system_model}**, with these totals. They stay on that "
+                  "device whichever unit is MASTER, so they are the ones to use in "
+                  "the Energy dashboard.", "",
+                  table(rows, ["Entity", "Device class", "Unit", "Quota key", "Flags"]),
                   ""]
 
     binaries = descs("BINARY_SENSOR")

@@ -64,6 +64,24 @@ power (the Stream developer API does not report cumulative energy in its live qu
 > The **Stream Microinverter** has no battery and no AC sockets, so only the solar and
 > grid rows apply to it.
 
+### Several Stream units in one system
+
+A system of two or more Stream units also gets its own device, **EcoFlow Stream
+system**, with the totals of all units: **Solar energy**, **Grid import energy**,
+**Grid export energy**, **Battery charge energy**, **Battery discharge energy**, their
+power sensors, plus **Battery** (SoC), **Battery capacity** and **Battery energy
+remaining**. These stay on that device when the units swap MASTER/SLAVE roles, so
+use them in the Energy dashboard instead of the per-unit sensors (the table above,
+with the same names, on the system device). Don't add both, or the energy is counted
+twice.
+
+For **Battery capacity**, pick the system device's sensor: it is the sum of every
+unit's pack.
+
+The per-unit sensors stay as they were, for per-unit graphs. The *System solar power*,
+*System solar energy* and *System battery capacity* sensors on the MASTER unit are
+still there too, but they move to another unit whenever the MASTER changes.
+
 ## Other devices
 
 The same derived `Wh` sensors (enabled by default, integrated from the device's live

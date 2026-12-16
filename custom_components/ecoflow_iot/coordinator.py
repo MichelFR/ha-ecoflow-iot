@@ -504,6 +504,30 @@ class EcoFlowCoordinator(DataUpdateCoordinator[dict[str, DeviceState]]):
                 else:
                     state.quota[key] = value
 
+    def system_groups(self) -> dict[str, list[str]]:
+        """Multi-unit systems: system id -> serials of its two or more units."""
+        groups: dict[str, list[str]] = {}
+        for sn, device in self.devices.items():
+            state = self.data.get(sn) if self.data else None
+            if state is None:
+                continue
+            group = device.system_group(state.quota)
+            if group is not None:
+                groups.setdefault(group, []).append(sn)
+        return {group: sns for group, sns in groups.items() if len(sns) > 1}
+
+    def system_source_sn(self, group: str) -> str | None:
+        """The unit a system device reads from: the first online member.
+
+        Every member carries the same system values (see ``system_values``),
+        so any online one will do.
+        """
+        members = self.system_groups().get(group, [])
+        for sn in members:
+            if self.data[sn].online:
+                return sn
+        return members[0] if members else None
+
     def _trace(self, sn: str, source: str, values: dict[str, Any]) -> None:
         """Log the device's traced keys exactly as received, if tracing is on."""
         if not _TRACE_LOGGER.isEnabledFor(logging.DEBUG):
