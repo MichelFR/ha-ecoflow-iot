@@ -37,7 +37,7 @@ Quota key reference:
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from typing import Any
 
 from homeassistant.components.binary_sensor import BinarySensorDeviceClass
@@ -195,8 +195,25 @@ def _ch_name_list(quota: Mapping[str, Any]) -> list[Any] | None:
     return info if isinstance(info, list) else None
 
 
+# Names last decoded from an MQTT push (see SmartHomePanelDevice.system_values).
+_MQTT_NAMES_KEY = "_mqttChNames"
+
+
 def _ch_name(quota: Mapping[str, Any], ch: int) -> str | None:
-    """Decode the user-assigned name of channel *ch* from loadChInfo.info.
+    """User-assigned name of channel *ch*, preferring the last MQTT push.
+
+    Issue #12: EcoFlow's HTTP snapshot drops the second letter of some names
+    ("Mcrowave" for "Microwave") while MQTT carries them intact, and every
+    HTTP resync replaces loadChInfo, so the MQTT name is kept separately.
+    """
+    names = quota.get(_MQTT_NAMES_KEY)
+    if isinstance(names, list) and ch < len(names) and names[ch]:
+        return names[ch]
+    return _decoded_ch_name(quota, ch)
+
+
+def _decoded_ch_name(quota: Mapping[str, Any], ch: int) -> str | None:
+    """Decode the name of channel *ch* from the current loadChInfo.info.
 
     MQTT pushes ``chName`` as a null-padded array of byte values, while the
     HTTP ``quota/all`` snapshot already returns it as a plain string.  Empty
@@ -903,6 +920,19 @@ class SmartHomePanelDevice(EcoFlowDevice):
         if any(sn.startswith(p) for p in cls.sn_prefixes):
             return True
         return bool(quota) and "heartbeat.loadCmdChCtrlInfos" in quota
+
+    def system_values(
+        self,
+        quota: Mapping[str, Any],
+        others: Sequence[tuple[EcoFlowDevice, Mapping[str, Any]]],
+    ) -> dict[str, Any]:
+        """Keep the circuit names of the last MQTT push (byte arrays)."""
+        info = _ch_name_list(quota)
+        if info and all(
+            isinstance(c, dict) and isinstance(c.get("chName"), list) for c in info
+        ):
+            return {_MQTT_NAMES_KEY: [_decoded_ch_name(quota, i) for i in range(len(info))]}
+        return {_MQTT_NAMES_KEY: quota.get(_MQTT_NAMES_KEY)}
 
     def entity_descriptions(self, platform: Platform) -> list[_EcoFlowDescription]:
         if platform == Platform.SENSOR:

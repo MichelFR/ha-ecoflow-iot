@@ -195,4 +195,39 @@ assert bby_key["battery_port1_connected"].quota_value_fn(DIAG) is True
 assert bby_key["ch2_split_phase"].quota_value_fn(DIAG) is True
 assert bby_key["ch3_in_use"].quota_value_fn(DIAG) is False
 
+# Issue #12: EcoFlow's HTTP snapshot drops the second letter of some names,
+# while MQTT pushes them intact. The last MQTT names survive an HTTP resync.
+from ecoflow_iot.devices.whole_home_backup.smart_home_panel import (  # noqa: E402
+    SmartHomePanelDevice,
+)
+
+
+def _name_bytes(text):
+    return list(text.encode()) + [0] * (64 - len(text))
+
+
+shp = SmartHomePanelDevice("SP10TEST")
+q = {"loadChInfo": {"cmdSet": 11, "id": 33, "info": [
+    {"iconNum": 1, "chName": _name_bytes("Microwave")},
+    {"iconNum": 2, "chName": _name_bytes("Garage")},
+]}}
+q.update(shp.system_values(q, []))
+assert q["_mqttChNames"] == ["Microwave", "Garage"]
+# HTTP resync replaces loadChInfo with the corrupted strings.
+q["loadChInfo"] = {"info": [{"iconNum": 1, "chName": "Mcrowave"}, {"iconNum": 2, "chName": "Garage"}]}
+q.update(shp.system_values(q, []))
+assert _ch_name(q, 0) == "Microwave", _ch_name(q, 0)
+assert _ch_name(q, 1) == "Garage"
+# A rename in the app arrives over MQTT and replaces the kept names.
+q["loadChInfo"] = {"cmdSet": 11, "id": 33, "info": [
+    {"iconNum": 1, "chName": _name_bytes("Oven")},
+    {"iconNum": 2, "chName": _name_bytes("Garage")},
+]}
+q.update(shp.system_values(q, []))
+assert _ch_name(q, 0) == "Oven"
+# Before any MQTT push, the HTTP names are used as they are.
+http_only = {"loadChInfo": {"info": [{"iconNum": 1, "chName": "Porch"}]}}
+assert shp.system_values(http_only, []) == {"_mqttChNames": None}
+assert _ch_name(http_only, 0) == "Porch"
+
 print("OK: SHP channel power tests passed")
