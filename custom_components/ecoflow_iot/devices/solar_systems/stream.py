@@ -1258,8 +1258,10 @@ _SYSTEM_CAPACITY_SENSOR = EcoFlowSensorEntityDescription(
 #
 # From a 3-unit system (issue #37 diagnostics): the MASTER's powGetBpCms and
 # powGetSysLoad are the whole system's while the SLAVEs report 0; battery SoC
-# and capacity are per unit (bmsBattSoc / bmsDesignCap); gridConnectionPower is
-# each unit's own grid port, so the system's is their sum.
+# and capacity are per unit (bmsBattSoc / bmsDesignCap). The utility grid is
+# the MASTER's powGetSysGrid (load + battery - solar, import positive). Not the
+# units' gridConnectionPower: that is each unit's AC port to the house, which
+# reads several hundred W while the system merely feeds the home (issue #42).
 _SYS_BATT_SOC_KEY = "_sysBattSoc"
 _SYS_BATT_CAP_KEY = "_sysBattCap"
 _SYS_BATT_REMAIN_KEY = "_sysBattRemain"
@@ -1328,8 +1330,7 @@ def _system_aggregates(
         values[_SYS_BATT_SOC_KEY] = round(stored / capacity * 100, 1)
     values[_SYS_BATT_POWER_KEY] = _system_pick(units, "powGetBpCms")
     values[_SYS_LOAD_KEY] = _system_pick(units, "powGetSysLoad")
-    grid = [v for u in units if (v := _num(u.get("gridConnectionPower"))) is not None]
-    values[_SYS_GRID_KEY] = round(sum(grid), 2) if grid else None
+    values[_SYS_GRID_KEY] = _system_pick(units, "powGetSysGrid")
     return values
 
 
@@ -1357,6 +1358,16 @@ def _sys_battery_charge(quota: Mapping[str, Any]) -> float | None:
 
 def _sys_battery_discharge(quota: Mapping[str, Any]) -> float | None:
     value = _num(quota.get(_SYS_BATT_POWER_KEY))
+    return None if value is None else max(-value, 0.0)
+
+
+def _sys_grid_import(quota: Mapping[str, Any]) -> float | None:
+    value = _num(quota.get(_SYS_GRID_KEY))
+    return None if value is None else max(value, 0.0)
+
+
+def _sys_grid_export(quota: Mapping[str, Any]) -> float | None:
+    value = _num(quota.get(_SYS_GRID_KEY))
     return None if value is None else max(-value, 0.0)
 
 
@@ -1420,17 +1431,8 @@ _SYSTEM_DEVICE_SENSORS: tuple[_EcoFlowDescription, ...] = (
     _sys_power_sensor("battery_power", "Battery power", _SYS_BATT_POWER_KEY),
     _sys_power_sensor("solar_power", "Solar power", _SYSTEM_SOLAR_KEY),
     _sys_power_sensor("load_power", "Load power", _SYS_LOAD_KEY),
-    EcoFlowSensorEntityDescription(
-        key="grid_power",
-        translation_key="system_device_grid_power",
-        name="Grid power",
-        mqtt_key=_SYS_GRID_KEY,
-        device_class=SensorDeviceClass.POWER,
-        state_class=SensorStateClass.MEASUREMENT,
-        native_unit_of_measurement=UnitOfPower.WATT,
-        grid_role=GridRole.SIGNED,
-        available_fn=_sys_has(_SYS_GRID_KEY),
-    ),
+    # Import positive already: no invert_grid_sign (that is for the port).
+    _sys_power_sensor("grid_power", "Grid power", _SYS_GRID_KEY),
     _sys_energy_sensor(
         "battery_charge_energy",
         "Battery charge energy",
@@ -1452,15 +1454,13 @@ _SYSTEM_DEVICE_SENSORS: tuple[_EcoFlowDescription, ...] = (
     _sys_energy_sensor(
         "grid_import_energy",
         "Grid import energy",
-        mqtt_key=_SYS_GRID_KEY,
-        grid_role=GridRole.IMPORT,
+        power_fn=_sys_grid_import,
         available_fn=_sys_has(_SYS_GRID_KEY),
     ),
     _sys_energy_sensor(
         "grid_export_energy",
         "Grid export energy",
-        mqtt_key=_SYS_GRID_KEY,
-        grid_role=GridRole.EXPORT,
+        power_fn=_sys_grid_export,
         available_fn=_sys_has(_SYS_GRID_KEY),
     ),
 )

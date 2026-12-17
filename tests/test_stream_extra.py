@@ -307,7 +307,7 @@ check("battery SoC NOT flagged", SENS["cms_batt_soc"].undocumented, False)
 # the reporter's 3-unit system (issue #37 diagnostics).
 J_MASTER = {"systemGroupId": GROUP, "distributedDeviceStatus": "MASTER", "bmsBattSoc": 46.0, "bmsDesignCap": 3840,
             "cmsBattSoc": 45.0, "cmsBattFullEnergy": 7680, "powGetBpCms": -700.136, "powGetSysLoad": 700.136,
-            "gridConnectionPower": 666.1933, "powGetPvSum": 0.0, "powGetPv": 0.0}
+            "gridConnectionPower": 666.1933, "powGetSysGrid": 0.0, "powGetPvSum": 0.0, "powGetPv": 0.0}
 J_SLAVE = {"systemGroupId": GROUP, "distributedDeviceStatus": "SLAVE", "bmsBattSoc": 46.0, "bmsDesignCap": 1920,
            "powGetBpCms": 0.0, "powGetSysLoad": 0.0, "gridConnectionPower": 0.0, "powGetPvSum": 0.0, "powGetPv": 0.0}
 J_ELECT = {"systemGroupId": GROUP, "distributedDeviceStatus": "ELECTION", "bmsBattSoc": 43.0, "bmsDesignCap": 1920,
@@ -318,7 +318,9 @@ check("system SoC weighted by capacity", jv["_sysBattSoc"], 45.2)
 check("system remaining energy", jv["_sysBattRemain"], 3475.2)
 check("system battery power = MASTER's", jv["_sysBattPower"], -700.136)
 check("system load = MASTER's", jv["_sysLoadPower"], 700.136)
-check("system grid = sum of grid ports", jv["_sysGridPower"], 699.2)
+check("system grid = MASTER's powGetSysGrid, not the AC ports", jv["_sysGridPower"], 0.0)
+gv = sysv(J_SLAVE, [(StreamDevice("BK61"), {**J_MASTER, "powGetSysGrid": 420.5}), (StreamDevice("BK31"), J_ELECT)])
+check("system grid import follows powGetSysGrid", gv["_sysGridPower"], 420.5)
 check("every unit computes the same values", sysv(J_MASTER, [(StreamDevice("BK11"), J_SLAVE), (StreamDevice("BK31"), J_ELECT)]), jv)
 no_master = sysv({**J_ELECT, "powGetBpCms": -650.0}, [(StreamDevice("BK11"), J_SLAVE), (StreamDevice("BK61"), {**J_MASTER, "distributedDeviceStatus": "ELECTION", "powGetBpCms": 0.0})])
 check("mid-election: non-zero unit carries battery power", no_master["_sysBattPower"], -650.0)
@@ -341,7 +343,11 @@ check("system solar value", raw_value(SYSD["solar_power"], JQ), 233.0)
 check("system discharge integrates battery power", SYSD["battery_discharge_energy"].power_fn(JQ), 700.136)
 check("system charge 0 while discharging", SYSD["battery_charge_energy"].power_fn(JQ), 0.0)
 check("system solar energy integrates system solar", SYSD["solar_energy"].power_fn(JQ), 233.0)
-check("system grid uses the summed key", SYSD["grid_import_energy"].mqtt_key, "_sysGridPower")
+check("system grid power is import positive (no sign flip)", raw_value(SYSD["grid_power"], {"_sysGridPower": 420.5}), 420.5)
+check("system grid import energy", SYSD["grid_import_energy"].power_fn({"_sysGridPower": 420.5}), 420.5)
+check("system grid export 0 while importing", SYSD["grid_export_energy"].power_fn({"_sysGridPower": 420.5}), 0.0)
+check("system grid export energy", SYSD["grid_export_energy"].power_fn({"_sysGridPower": -300.0}), 300.0)
+check("system grid has no grid role", SYSD["grid_power"].grid_role, None)
 check("system sensors unavailable without data", available(SYSD["battery_power"], {}), False)
 check("no system device on other platforms", dev.system_entity_descriptions(Platform.SWITCH), [])
 
