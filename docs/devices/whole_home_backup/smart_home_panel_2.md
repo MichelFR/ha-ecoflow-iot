@@ -20,7 +20,7 @@ Legend: 🔧 = diagnostic entity · 💤 = disabled by default · 🌐 = HTTP-on
 | Backup charge time remaining | main | duration | min | `backupInfo.backupChargeTime` | 🔧 |
 | Home max current | main | current | A | `masterCur` | 🔧 |
 | Generator max output | main | power | W | `oilMaxOutputWatt` | 🔧 |
-| Charging power | main | power | W | `chargeWattPower` | 🔧 |
+| Charging power setting | main | power | W | `chargeWattPower` | 🔧 |
 | Charging limit | main | — | % | `foceChargeHight` | 🔧 |
 | Backup reserve | main | — | % | `backupReserveSoc` | 🔧 |
 | Power | Energy storage 1 | power | W | _computed_ |  |

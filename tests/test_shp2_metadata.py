@@ -213,7 +213,24 @@ def test_home_max_current_is_whole_amps() -> None:
     assert number.command_fn(80.0, {}) == {"masterCur": 80}
 
 
+def test_charge_power_setting_is_not_charging() -> None:
+    """Issue #45: chargeWattPower is the charge-power setting, always > 0."""
+    from ecoflow_iot.devices.whole_home_backup.smart_home_panel_ii import (
+        SmartHomePanel2Device,
+    )
+    from homeassistant.const import Platform
+
+    dev = SmartHomePanel2Device("HD31TEST")
+    charging = next(
+        d for d in dev.entity_descriptions(Platform.BINARY_SENSOR) if d.key == "battery_charging"
+    )
+    assert charging.available_fn({"chargeWattPower": 6000}) is False
+    setting = next(d for d in dev.entity_descriptions(Platform.SENSOR) if d.key == "charge_watt_power")
+    assert setting.name == "Charging power setting"
+
+
 def run_tests() -> None:
+    test_charge_power_setting_is_not_charging()
     test_home_max_current_is_whole_amps()
     test_split_phase_pair_uses_first_custom_label_from_either_leg()
     test_default_names_fall_back_to_lower_circuit_number()

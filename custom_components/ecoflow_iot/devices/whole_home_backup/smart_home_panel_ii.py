@@ -172,7 +172,8 @@ _SYSTEM_SENSORS: tuple[EcoFlowSensorEntityDescription, ...] = (
     EcoFlowSensorEntityDescription(
         key="charge_watt_power",
         mqtt_key="chargeWattPower",
-        name="Charging power",
+        # The configured charge power (500-7200 W), not a live reading (#45).
+        name="Charging power setting",
         device_class=SensorDeviceClass.POWER,
         state_class=SensorStateClass.MEASUREMENT,
         native_unit_of_measurement=UnitOfPower.WATT,
@@ -345,7 +346,10 @@ _BINARY_SENSORS: tuple[EcoFlowBinarySensorEntityDescription, ...] = (
         name="Battery charging",
         device_class=BinarySensorDeviceClass.BATTERY_CHARGING,
         value_fn=lambda v: float(v) > 0,
-        available_fn=lambda q: "chargeWattPower" in q,
+        # Issue #45: chargeWattPower is the charge-power *setting*, always > 0,
+        # so this read "charging" all the time. Unavailable until live data
+        # (wattInfo.chWatt, sign not documented) confirms which way is charging.
+        available_fn=lambda q: False,
     ),
     EcoFlowBinarySensorEntityDescription(
         key="storm_is_enable",
