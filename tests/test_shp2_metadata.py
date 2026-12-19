@@ -224,13 +224,42 @@ def test_charge_power_setting_is_not_charging() -> None:
     charging = next(
         d for d in dev.entity_descriptions(Platform.BINARY_SENSOR) if d.key == "battery_charging"
     )
-    assert charging.available_fn({"chargeWattPower": 6000}) is False
+    # Values from the reporter's diagnostics: idle, charging, discharging.
+    assert charging.quota_value_fn({"chargeWattPower": 7200, "wattInfo.chWatt": [0.0, 0.0, 0.0]}) is False
+    assert charging.quota_value_fn({"wattInfo.chWatt": [7140.0, 0.0, 0.0]}) is True
+    assert charging.quota_value_fn({"wattInfo.chWatt": [-663.0, 0.0, 0.0]}) is False
+    assert charging.quota_value_fn({"wattInfo.chWatt": [0.0, 4.0, 0.0]}) is False  # noise
+    assert charging.available_fn({"chargeWattPower": 7200}) is False
+    assert charging.available_fn({"wattInfo.chWatt": [0.0, 0.0, 0.0]}) is True
     setting = next(d for d in dev.entity_descriptions(Platform.SENSOR) if d.key == "charge_watt_power")
     assert setting.name == "Charging power setting"
 
 
+def test_grid_connected_and_voltage() -> None:
+    """Issue #45: masterIncreInfo.gridSta/gridVol drop to 0 in an outage."""
+    from ecoflow_iot.devices.whole_home_backup.smart_home_panel_ii import (
+        SmartHomePanel2Device,
+    )
+    from homeassistant.const import Platform
+
+    dev = SmartHomePanel2Device("HD31TEST")
+    grid = next(d for d in dev.entity_descriptions(Platform.BINARY_SENSOR) if d.key == "grid_connected")
+    volt = next(d for d in dev.entity_descriptions(Platform.SENSOR) if d.key == "grid_voltage")
+    on_grid = {"pd303_mc.masterIncreInfo.gridSta": 1, "pd303_mc.masterIncreInfo.gridVol": 122}
+    outage = {"pd303_mc.masterIncreInfo.gridSta": 0, "pd303_mc.masterIncreInfo.gridVol": 0}
+    http = {"masterIncreInfo": {"gridSta": 1, "gridVol": 121}}
+    assert grid.quota_value_fn(on_grid) is True
+    assert grid.quota_value_fn(outage) is False
+    assert grid.quota_value_fn(http) is True
+    assert grid.available_fn({}) is False
+    assert volt.quota_value_fn(on_grid) == 122
+    assert volt.quota_value_fn(outage) == 0
+    assert volt.quota_value_fn(http) == 121
+
+
 def run_tests() -> None:
     test_charge_power_setting_is_not_charging()
+    test_grid_connected_and_voltage()
     test_home_max_current_is_whole_amps()
     test_split_phase_pair_uses_first_custom_label_from_either_leg()
     test_default_names_fall_back_to_lower_circuit_number()

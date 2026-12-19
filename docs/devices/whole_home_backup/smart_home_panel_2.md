@@ -9,10 +9,13 @@
 
 Legend: 🔧 = diagnostic entity · 💤 = disabled by default · 🌐 = HTTP-only (refreshed on a slower HTTP cadence, not via MQTT) · ⚠️ = undocumented (reverse-engineered, may break).
 
+> ⚠️ **Heads-up:** entities flagged ⚠️ are reverse-engineered from live device data and are **not part of EcoFlow's documented API**. They may change behaviour or stop working after a device firmware or EcoFlow app update.
+
 ## Sensors
 
 | Entity | Device | Device class | Unit | Quota key | Flags |
 |---|---|---|---|---|---|
+| Grid voltage | main | voltage | V | _computed_ | 🔧 ⚠️ |
 | Grid power | main | power | W | `wattInfo.gridWatt` |  |
 | Home power | main | power | W | `wattInfo.allHallWatt` |  |
 | Backup battery | main | battery | % | `backupIncreInfo.backupBatPer` |  |
@@ -61,7 +64,8 @@ Legend: 🔧 = diagnostic entity · 💤 = disabled by default · 🌐 = HTTP-on
 
 | Entity | Device | Device class | Quota key | Flags |
 |---|---|---|---|---|
-| Battery charging | main | battery_charging | `chargeWattPower` |  |
+| Battery charging | main | battery_charging | _computed_ |  |
+| Grid | main | power | _computed_ | ⚠️ |
 | Storm warning | main | safety | `stormIsEnable` |  |
 | EPS mode | main | power | `epsModeInfo` | 🔧 |
 
@@ -108,4 +112,4 @@ Legend: 🔧 = diagnostic entity · 💤 = disabled by default · 🌐 = HTTP-on
 
 ---
 
-_Entity totals: 72 — 43 sensor, 3 binary_sensor, 8 switch, 17 number, 1 select, 0 light, 0 button._
+_Entity totals: 74 — 44 sensor, 4 binary_sensor, 8 switch, 17 number, 1 select, 0 light, 0 button._

@@ -22,6 +22,7 @@ from homeassistant.const import (
     EntityCategory,
     Platform,
     UnitOfElectricCurrent,
+    UnitOfElectricPotential,
     UnitOfEnergy,
     UnitOfPower,
     UnitOfRatio,
@@ -110,6 +111,18 @@ def _smart_backup_mode_command(option: str, _quota: Mapping[str, Any]) -> dict[s
 # ---------------------------------------------------------------------------
 
 _SYSTEM_SENSORS: tuple[EcoFlowSensorEntityDescription, ...] = (
+    EcoFlowSensorEntityDescription(
+        key="grid_voltage",
+        name="Grid voltage",
+        device_class=SensorDeviceClass.VOLTAGE,
+        state_class=SensorStateClass.MEASUREMENT,
+        native_unit_of_measurement=UnitOfElectricPotential.VOLT,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        # Per leg (~120 V on a split-phase panel); 0 V during an outage.
+        quota_value_fn=lambda q: _master_field(q, "gridVol"),
+        available_fn=lambda q: _master_field(q, "gridVol") is not None,
+        undocumented=True,
+    ),
     EcoFlowSensorEntityDescription(
         key="grid_watt",
         mqtt_key="wattInfo.gridWatt",
@@ -339,17 +352,61 @@ def _circuit_sensors(count: int = _CIRCUIT_COUNT) -> tuple[EcoFlowSensorEntityDe
 # Binary sensors
 # ---------------------------------------------------------------------------
 
+# Below this a storage channel's power is noise, not charging.
+_CHARGING_MIN_W = 10.0
+
+
+def _storage_powers(quota: Mapping[str, Any]) -> list[float] | None:
+    """Live power of each energy-storage channel (W, positive = charging).
+
+    Sign confirmed from issue #45 diagnostics: +7140 W while charging, -663 W
+    while discharging, 0 W idle.
+    """
+    values = quota.get("wattInfo.chWatt")
+    if not isinstance(values, list):
+        return None
+    return [float(v) for v in values if isinstance(v, (int, float)) and not isinstance(v, bool)]
+
+
+def _battery_charging(quota: Mapping[str, Any]) -> bool | None:
+    powers = _storage_powers(quota)
+    if powers is None:
+        return None
+    return any(power > _CHARGING_MIN_W for power in powers)
+
+
+def _master_field(quota: Mapping[str, Any], field: str) -> Any:
+    """masterIncreInfo field, MQTT-prefixed (pd303_mc.) or as HTTP returns it."""
+    key = f"masterIncreInfo.{field}"
+    value = quota_get(quota, f"pd303_mc.{key}")
+    return quota_get(quota, key) if value is None else value
+
+
+def _grid_connected(quota: Mapping[str, Any]) -> bool | None:
+    # gridSta is 1 with grid power present and 0 during an outage (issue #45).
+    value = _master_field(quota, "gridSta")
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    return value == 1
+
+
 _BINARY_SENSORS: tuple[EcoFlowBinarySensorEntityDescription, ...] = (
     EcoFlowBinarySensorEntityDescription(
         key="battery_charging",
-        mqtt_key="chargeWattPower",
         name="Battery charging",
         device_class=BinarySensorDeviceClass.BATTERY_CHARGING,
-        value_fn=lambda v: float(v) > 0,
-        # Issue #45: chargeWattPower is the charge-power *setting*, always > 0,
-        # so this read "charging" all the time. Unavailable until live data
-        # (wattInfo.chWatt, sign not documented) confirms which way is charging.
-        available_fn=lambda q: False,
+        # Issue #45: was chargeWattPower, the charge-power *setting* (always
+        # > 0). Any storage channel taking power in means charging.
+        quota_value_fn=_battery_charging,
+        available_fn=lambda q: _storage_powers(q) is not None,
+    ),
+    EcoFlowBinarySensorEntityDescription(
+        key="grid_connected",
+        name="Grid",
+        device_class=BinarySensorDeviceClass.POWER,
+        quota_value_fn=_grid_connected,
+        available_fn=lambda q: _grid_connected(q) is not None,
+        undocumented=True,
     ),
     EcoFlowBinarySensorEntityDescription(
         key="storm_is_enable",
