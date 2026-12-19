@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from typing import Any
 
-from homeassistant.components.diagnostics import async_redact_data
 from homeassistant.core import HomeAssistant
 
 from . import EcoFlowConfigEntry
@@ -21,7 +20,38 @@ TO_REDACT = {
     "scoket2BindDeviceSn",
     "snSuffix",
     "iotWifiBssid",
+    # Location (issue #45: the SHP2's pd303_mc.area held the home's address
+    # and coordinates).
+    "area",
+    "address",
+    "latitude",
+    "longitude",
+    "lat",
+    "lng",
+    "lon",
+    "location",
+    "gps",
 }
+REDACTED = "**REDACTED**"
+
+
+def _redact(data: Any) -> Any:
+    """Redact TO_REDACT keys, also inside flattened quota keys.
+
+    Device quotas use dotted keys (``pd303_mc.area``,
+    ``hs_yj751_bms_slave_addr.1.packSn``), which Home Assistant's
+    async_redact_data only matches whole, so the last segment is checked too.
+    """
+    if isinstance(data, dict):
+        return {
+            key: REDACTED
+            if isinstance(key, str) and key.rsplit(".", 1)[-1] in TO_REDACT and value is not None
+            else _redact(value)
+            for key, value in data.items()
+        }
+    if isinstance(data, list):
+        return [_redact(item) for item in data]
+    return data
 
 
 async def async_get_config_entry_diagnostics(
@@ -50,13 +80,12 @@ async def async_get_config_entry_diagnostics(
         }
         for index, (sn, state) in enumerate(coordinator.unmapped.items(), start=1)
     }
-    return async_redact_data(
+    return _redact(
         {
             "options": dict(entry.options),
             "connection_state": coordinator.connection_state.value,
             "broker": coordinator.broker,
             "devices": devices,
             "unmapped_devices": unmapped,
-        },
-        TO_REDACT,
+        }
     )
