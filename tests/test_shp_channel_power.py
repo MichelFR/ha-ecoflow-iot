@@ -225,9 +225,26 @@ q["loadChInfo"] = {"cmdSet": 11, "id": 33, "info": [
 ]}
 q.update(shp.system_values(q, []))
 assert _ch_name(q, 0) == "Oven"
-# Before any MQTT push, the HTTP names are used as they are.
+# Before any good copy, the names are used as they arrive.
 http_only = {"loadChInfo": {"info": [{"iconNum": 1, "chName": "Porch"}]}}
-assert shp.system_values(http_only, []) == {"_mqttChNames": None}
+assert shp.system_values(http_only, []) == {"_mqttChNames": ["Porch"]}
 assert _ch_name(http_only, 0) == "Porch"
+# The corrupted copy can also arrive as bytes (an MQTT snapshot reply).
+q["loadChInfo"] = {"cmdSet": 11, "id": 33, "info": [
+    {"iconNum": 1, "chName": _name_bytes("Oen")},
+    {"iconNum": 2, "chName": _name_bytes("Grage")},
+]}
+q.update(shp.system_values(q, []))
+assert (_ch_name(q, 0), _ch_name(q, 1)) == ("Oven", "Garage"), (_ch_name(q, 0), _ch_name(q, 1))
+# After a restart only the corrupted copy exists; the first good one wins.
+fresh = {"loadChInfo": {"info": [{"iconNum": 1, "chName": "Mcrowave"}]}}
+fresh.update(shp.system_values(fresh, []))
+fresh["loadChInfo"] = {"cmdSet": 11, "id": 33, "info": [{"iconNum": 1, "chName": _name_bytes("Microwave")}]}
+fresh.update(shp.system_values(fresh, []))
+assert _ch_name(fresh, 0) == "Microwave"
+# A real rename to something shorter is taken.
+fresh["loadChInfo"] = {"info": [{"iconNum": 1, "chName": "Oven"}]}
+fresh.update(shp.system_values(fresh, []))
+assert _ch_name(fresh, 0) == "Oven"
 
 print("OK: SHP channel power tests passed")

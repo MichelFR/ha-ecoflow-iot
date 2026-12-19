@@ -195,17 +195,42 @@ def _ch_name_list(quota: Mapping[str, Any]) -> list[Any] | None:
     return info if isinstance(info, list) else None
 
 
-# Names last decoded from an MQTT push (see SmartHomePanelDevice.system_values).
+# Names kept across updates (see SmartHomePanelDevice.system_values).
 _MQTT_NAMES_KEY = "_mqttChNames"
 
 
-def _ch_name(quota: Mapping[str, Any], ch: int) -> str | None:
-    """User-assigned name of channel *ch*, preferring the last MQTT push.
+def _drops_second_letter(name: str, kept: str) -> bool:
+    """Whether ``name`` is ``kept`` with its second character missing."""
+    return len(kept) > 2 and name == kept[0] + kept[2:]
 
-    Issue #12: EcoFlow's HTTP snapshot drops the second letter of some names
-    ("Mcrowave" for "Microwave") while MQTT carries them intact, and every
-    HTTP resync replaces loadChInfo, so the MQTT name is kept separately.
+
+def _kept_names(quota: Mapping[str, Any]) -> list[str | None] | None:
+    """Channel names to keep after this update.
+
+    Issue #12: some EcoFlow snapshots (the HTTP refresh, and apparently some
+    MQTT replies) carry certain names with their second letter dropped
+    ("Mcrowave" for "Microwave"), while the panel's own pushes have them
+    intact. A name that is the kept one minus its second letter is that
+    corruption and is ignored; any other change is a rename and is taken.
     """
+    info = _ch_name_list(quota)
+    previous = quota.get(_MQTT_NAMES_KEY)
+    previous = previous if isinstance(previous, list) else []
+    if not info:
+        return previous or None
+    names: list[str | None] = []
+    for ch in range(len(info)):
+        new = _decoded_ch_name(quota, ch)
+        kept = previous[ch] if ch < len(previous) else None
+        if kept and (not new or _drops_second_letter(new, kept)):
+            names.append(kept)
+        else:
+            names.append(new)
+    return names
+
+
+def _ch_name(quota: Mapping[str, Any], ch: int) -> str | None:
+    """User-assigned name of channel *ch*, as kept by ``_kept_names``."""
     names = quota.get(_MQTT_NAMES_KEY)
     if isinstance(names, list) and ch < len(names) and names[ch]:
         return names[ch]
@@ -926,13 +951,8 @@ class SmartHomePanelDevice(EcoFlowDevice):
         quota: Mapping[str, Any],
         others: Sequence[tuple[EcoFlowDevice, Mapping[str, Any]]],
     ) -> dict[str, Any]:
-        """Keep the circuit names of the last MQTT push (byte arrays)."""
-        info = _ch_name_list(quota)
-        if info and all(
-            isinstance(c, dict) and isinstance(c.get("chName"), list) for c in info
-        ):
-            return {_MQTT_NAMES_KEY: [_decoded_ch_name(quota, i) for i in range(len(info))]}
-        return {_MQTT_NAMES_KEY: quota.get(_MQTT_NAMES_KEY)}
+        """Keep circuit names, ignoring copies with a dropped letter (#12)."""
+        return {_MQTT_NAMES_KEY: _kept_names(quota)}
 
     def entity_descriptions(self, platform: Platform) -> list[_EcoFlowDescription]:
         if platform == Platform.SENSOR:
